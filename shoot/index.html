@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can You Even Shoot?</title>
+<meta name="description" content="Eleven shooting drills in your browser. Run six, send the link, and see which of your friends can actually aim.">
+<meta property="og:title" content="Can You Even Shoot?"><meta property="og:description" content="Six drills. Same six for everyone with the link. Beat my score.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://saltine.wtf/shoot/"><meta property="og:image" content="https://saltine.wtf/shoot/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05070f"><link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#05070f;color:#eef2fb;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#ui{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 38%,rgba(24,38,84,.88),rgba(3,5,12,.95));overflow:auto}
+#ui.on{display:flex}
+.panel{width:min(520px,100%);margin:auto;background:#03050b;border:2px solid #ffc747;border-radius:4px;padding:clamp(20px,4vw,34px);box-shadow:0 0 0 7px #1a2134,0 0 0 9px #7d89a8,0 24px 80px #000}
+h1{font-size:clamp(27px,5.4vw,38px);line-height:1.08;font-weight:800;letter-spacing:.5px;text-wrap:balance}
+h2{font-size:15px;color:#ffc747;font-weight:700;margin:22px 0 8px}
+p{margin-top:12px;color:#c5cde2}.panel p b{color:#fff}
+label{display:block;margin:20px 0 6px;font-weight:600}
+input{width:100%;font:inherit;font-size:18px;color:#fff;background:#0d1322;border:1px solid #56628a;border-radius:4px;padding:12px 14px}
+input[readonly]{font-size:15px;color:#ffc747}
+button,a.b{font:inherit;font-weight:700;border-radius:4px;border:2px solid #ffc747;background:#ffc747;color:#141002;padding:12px 20px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button:hover,a.b:hover{background:#ffd877}button.q,a.q{background:none;color:#ffc747}button.q:hover,a.q:hover{background:rgba(255,199,71,.14)}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #8ec7ff;outline-offset:3px}
+.row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}.row>*{flex:1 1 150px}.link{display:flex;gap:8px}.link button{flex:none}
+.big{font-size:clamp(44px,9vw,64px);font-weight:800;line-height:1;color:#fff;margin-top:8px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:9px 4px;border-top:1px solid #26304a}td:first-child{width:30px;color:#8f9bbb}td:last-child{text-align:right;font-weight:700}
+tr.me td{color:#ffc747}.err{color:#ff8f8f;min-height:1.5em;margin-top:10px;font-size:15px}
+#bar{height:10px;background:#141b2e;border-radius:5px;margin-top:22px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#ffc747;transition:width .2s}
+</style></head>
+<body><canvas id="canvas" tabindex="0">Your browser can't show this game.</canvas>
+<div id="ui" class="on" role="dialog" aria-live="polite"><div class="panel" id="p"></div></div>
+<script src="index.js"></script>
+<script>
+const CFG={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":709484,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},THREADS=false;
+const DB=window.CYES_DB||'https://eastlin-roulette-default-rtdb.firebaseio.com/shoot/matches/',HOME='https://saltine.wtf/';
+const $=i=>document.getElementById(i),ui=$('ui'),panel=$('p'),fmt=n=>Number(n).toLocaleString('en-US');
+const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k.filter(x=>x!=null));return e};
+const show=(...k)=>{panel.replaceChildren(...k.filter(Boolean));ui.classList.add('on');const f=panel.querySelector('input:not([readonly]),button');if(f)f.focus()};
+const hide=()=>{ui.classList.remove('on');stopPoll();$('canvas').focus()};
+const store={get(k){try{return JSON.parse(localStorage.getItem('cyes.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('cyes.'+k,JSON.stringify(v))}catch(e){}}};
+const phone=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
+
+/* ---------- shared matches: one record per link, one write-once score per player ---------- */
+const api={
+  async get(c){const r=await fetch(DB+c+'.json',{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()},
+  async put(path,v){const r=await fetch(DB+path+'.json?print=silent',{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw Error(r.status)}};
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',rand=n=>crypto.getRandomValues(new Uint32Array(n)),word=n=>[...rand(n)].map(x=>ABC[x%ABC.length]).join('');
+const cleanName=s=>s.replace(/\s+/g,' ').trim().slice(0,16);
+let ids=[],startGame=null,toMenu=null,code=null,info=null,me=null,poll=0;
+const linkOf=c=>location.origin+location.pathname+'?c='+c;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const save=()=>store.set('m.'+code,me);
+function stopPoll(){clearInterval(poll);poll=0}
+function board(data){
+  const rows=Object.entries(data?.scores||{}).map(([id,s])=>({id,n:String(s.n),t:+s.t||0}));
+  if(me?.done&&!rows.some(r=>r.id===me.id))rows.push({id:me.id,n:me.name,t:sum(me.points)});
+  rows.sort((a,b)=>b.t-a.t);
+  return el('table',{},...rows.slice(0,50).map((r,i)=>el('tr',{className:r.id===me?.id?'me':''},el('td',{textContent:i+1}),el('td',{textContent:r.n+(r.id===me?.id?' (you)':'')}),el('td',{textContent:fmt(r.t)}))));
+}
+const leader=d=>Object.values(d?.scores||{}).sort((a,b)=>b.t-a.t)[0];
+function copyRow(){
+  const i=el('input',{readOnly:true,value:linkOf(code)}),b=el('button',{textContent:'Copy link'});i.setAttribute('aria-label','Challenge link');
+  i.onfocus=()=>i.select();b.onclick=async()=>{try{await navigator.clipboard.writeText(i.value)}catch(e){i.focus();document.execCommand('copy')}b.textContent='Copied';setTimeout(()=>b.textContent='Copy link',1800)};
+  return el('div',{className:'link'},i,b)}
+
+function play(){hide();startGame(JSON.stringify({seed:info.seed,drills:info.drills.split(','),points:me.points}))}
+
+/* ---------- screens ---------- */
+function nameForm(title,text,btn,go){
+  const n=el('input',{maxLength:16,value:store.get('name')||'',autocomplete:'nickname'}),err=el('p',{className:'err'}),b=el('button',{textContent:btn}),x=el('button',{className:'q',textContent:'Main menu'});n.id='nm';
+  const f=async()=>{const v=cleanName(n.value);if(!v){err.textContent='Type a name first, so your friends know whose score it is.';n.focus();return}
+    store.set('name',v);b.disabled=true;err.textContent='';try{await go(v)}catch(e){b.disabled=false;err.textContent=/40[13]/.test(e.message)?'Challenges are not switched on yet. Try again later.':"Couldn't reach the scoreboard. Check your connection and try again."}};
+  b.onclick=f;n.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')f()};x.onclick=()=>{clearCode();hide()};
+  show(el('h1',{textContent:title}),...text,el('label',{htmlFor:'nm',textContent:'Your name'}),n,err,el('div',{className:'row'},b,x))}
+function clearCode(){code=null;info=null;me=null;history.replaceState(null,'',location.pathname)}
+
+function newMatch(){
+  nameForm('Challenge your friends',[el('p',{textContent:'You get six random drills. Play them, then send the link. Your friends get the same six, and everyone lands on one scoreboard.'}),el('p',{textContent:'You get one run at it.'})],'Start',async name=>{
+    const pool=[...ids],pick=[];while(pick.length<6&&pool.length)pick.push(pool.splice(rand(1)[0]%pool.length,1)[0]);
+    const c=word(6),i={seed:rand(1)[0]%2147483647,drills:pick.join(','),by:name,at:{'.sv':'timestamp'}};
+    await api.put(c+'/info',i);code=c;info=i;me={id:word(10),name,points:[],done:false};save();history.replaceState(null,'','?c='+c);play()})}
+
+async function openLink(c){
+  show(el('h1',{textContent:'Loading the challenge'}));
+  let d=null;try{d=await api.get(c)}catch(e){show(el('h1',{textContent:"Couldn't load this challenge"}),el('p',{textContent:'Check your connection, then try again.'}),el('div',{className:'row'},el('button',{textContent:'Try again',onclick:()=>openLink(c)}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide()}})));return}
+  if(!d?.info){show(el('h1',{textContent:'No challenge here'}),el('p',{textContent:'That link may be missing a letter. Ask for it again, or start your own.'}),el('div',{className:'row'},el('button',{textContent:'Start my own',onclick:()=>{clearCode();newMatch()}}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide()}})));return}
+  code=c;info=d.info;me=store.get('m.'+c);
+  if(me?.done){if(!d.scores?.[me.id])send();return results(d)}
+  if(me){show(el('h1',{textContent:'Pick up where you left off'}),el('p',{textContent:`You've finished ${me.points.length} of 6 drills, for ${fmt(sum(me.points))} points.`}),el('div',{className:'row'},el('button',{textContent:'Keep going',onclick:play}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide()}})));return}
+  const top=leader(d),n=Object.keys(d.scores||{}).length;
+  nameForm(`${info.by} wants to know if you can even shoot`,[el('p',{},'Six drills. Everyone gets the same six, and you get one run at it.'),top?el('p',{},'Score to beat: ',el('b',{textContent:fmt(top.t)}),` by ${top.n}${n>1?`, best of ${n}`:''}.`):el('p',{textContent:'Nobody has posted a score yet.'})],'Start',async name=>{me={id:word(10),name,points:[],done:false};save();play()})}
+
+async function send(){try{await api.put(`${code}/scores/${me.id}`,{n:me.name,t:sum(me.points),d:me.points.join(','),at:{'.sv':'timestamp'}});me.sent=true;save();return true}catch(e){return false}}
+async function results(data){
+  const draw=(d,ok=true)=>{const rows=Object.values(d?.scores||{}),t=sum(me.points),better=rows.filter(r=>r.t>t).length;
+    show(el('h1',{textContent:rows.length>1?(better?`You're number ${better+1}`:"You're on top"):'Now send it to someone'}),el('div',{className:'big',textContent:fmt(t)}),el('p',{textContent:'Drill by drill: '+me.points.map(fmt).join(' · ')}),
+      el('h2',{textContent:'Scoreboard'}),board(d),ok?null:el('p',{className:'err',textContent:"Your score hasn't reached the scoreboard yet. It's saved here, and opening this page again will retry."}),
+      el('h2',{textContent:'Send this link to your friends'}),copyRow(),
+      el('div',{className:'row'},el('button',{textContent:'New challenge',onclick:()=>{stopPoll();clearCode();toMenu();newMatch()}}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide();toMenu()}})))};
+  draw(data);stopPoll();let last=JSON.stringify(data?.scores||{});
+  poll=setInterval(async()=>{if(document.hidden)return;try{const d=await api.get(code),s=JSON.stringify(d?.scores||{});if(s!==last&&poll){last=s;const keep=document.activeElement?.textContent;draw(d);[...panel.querySelectorAll('button')].find(b=>b.textContent===keep)?.focus()}}catch(e){}},8000);
+  return draw}
+
+/* ---------- what the game calls ---------- */
+window.cyes={
+  ready(start,menu,list){startGame=start;toMenu=menu;ids=JSON.parse(list);const c=(new URLSearchParams(location.search).get('c')||'').toUpperCase();if(/^[A-Z0-9]{6}$/.test(c))openLink(c);else hide()},
+  open(){newMatch()},
+  drill(i,p){if(!me)return;me.points[i]=p;save()},
+  async done(){if(!me)return;me.done=true;save();const ok=await send();let d=null;try{d=await api.get(code)}catch(e){}setTimeout(async()=>{const draw=await results(d);if(!ok)draw(d,false)},900)},
+  home(){location.href=HOME}};
+
+/* ---------- loading ---------- */
+if(phone){
+  const c=(new URLSearchParams(location.search).get('c')||'').toUpperCase();code=/^[A-Z0-9]{6}$/.test(c)?c:null;
+  const page=d=>show(el('h1',{textContent:'This one needs a mouse'}),el('p',{textContent:code&&d?.info?`${d.info.by} challenged you. Open this link on a computer to take your shot.`:'Open this page on a computer to play. A phone version is on the list.'}),
+    d?.scores?el('h2',{textContent:'Scoreboard'}):null,d?.scores?board(d):null,el('h2',{textContent:'Link for your computer'}),code?copyRow():(code='',(()=>{const r=copyRow();r.firstChild.value=location.origin+location.pathname;return r})()),el('div',{className:'row'},el('a',{className:'b q',href:HOME,textContent:'Back to Saltine'})));
+  page(null);if(code)api.get(code).then(page).catch(()=>{});
+}else{
+  const bar=el('i');show(el('h1',{textContent:'Can You Even Shoot?'}),el('p',{textContent:'Loading. The first visit takes a little longer.'}),el('div',{id:'bar'},bar));
+  const fail=m=>show(el('h1',{textContent:"It won't run in this browser"}),el('p',{textContent:m}),el('div',{className:'row'},el('a',{className:'b q',href:HOME,textContent:'Back to Saltine'})));
+  const missing=Engine.getMissingFeatures({threads:THREADS});
+  if(missing.length)fail('It needs WebGL 2. Update your browser, or try Chrome, Edge, Firefox or Safari.');
+  else new Engine(CFG).startGame({onProgress:(a,b)=>{const t=b>0?b:4e7;bar.style.width=Math.min(100,a/t*100)+'%'}}).catch(e=>{console.error(e);fail('Something stopped it from starting. Refresh the page to try again.')});
+}
+</script></body></html>
+
