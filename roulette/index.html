@@ -109,6 +109,7 @@ a.tolab.on{background:rgba(232,196,106,.28)}
 .netTag.up{color:#6dffa0}.netTag.mixed{color:#ffc46b}.netTag.down{color:#ff8a8a;opacity:.85}
 body.portrait .netTag{left:auto;right:3px;bottom:auto;top:50%;transform:translateY(-50%);font-size:9.5px}
 body.portrait #numTip{font-size:11px;min-width:170px}
+#numTip.fade{opacity:0;transition:opacity .45s ease}
 #hintR i{font-style:normal;color:#a7d9b8;font-weight:600}
 /* ---------- chips ---------- */
 .chip{position:absolute;border-radius:50%;z-index:4;pointer-events:none;display:flex;align-items:center;justify-content:center;
@@ -472,8 +473,16 @@ body.portrait .diamond{width:20px;height:20px}
 body.portrait .chip{font-size:9px}
 body.portrait .chip::before{inset:3px}
 body.portrait #dolly{transform:scale(.7);transform-origin:top left}
-body.portrait #hint{left:10px;top:748px;width:410px;height:28px;flex-direction:column;gap:1px;font-size:10.5px}
-body.portrait #hintR{font-size:11px}
+body.portrait #hint{left:8px;top:751px;width:414px;height:27px;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:8px;row-gap:0;font-size:11px;line-height:1.2;white-space:normal}
+body.portrait #hintR{display:contents}
+body.portrait #hint a.tolab{margin:0;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;grid-row:1/3}
+body.portrait #netsT{grid-column:1}
+body.portrait #toLab{grid-column:2}
+body.portrait #hintL{grid-column:3;grid-row:1;min-width:0}
+body.portrait:not(.fun) #hintL{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.portrait:not(.fun) .hmax{display:none}
+body.portrait.fun #hintL{grid-row:1/3}
+body.portrait #hintR>.sname,body.portrait #hintR>i{grid-column:3;grid-row:2;font-size:10px;font-weight:600;color:#ffe6a0}
 body.portrait #rack{left:6px;top:780px;width:418px;height:76px;padding:4px 8px;gap:8px;border-radius:12px}
 body.portrait #rackChips{gap:6px;height:auto;align-items:center}
 body.portrait .rchip{width:40px;height:40px;font-size:11px}
@@ -846,7 +855,7 @@ function buildLayout(){
     ['pointerup','pointercancel','pointerleave'].forEach(t=>d.addEventListener(t,()=>clearTimeout(lp)));
     d.addEventListener('click',e=>{e.preventDefault();if(lpFired){lpFired=false;return}if(e.shiftKey)removeBet(k);else place(k)});
     d.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch'&&!lpFired)removeBet(k)});
-    d.addEventListener('mouseenter',()=>hover(k,true));d.addEventListener('mouseleave',()=>hover(k,false));
+    d.addEventListener('mouseenter',()=>hover(k,true));d.addEventListener('mouseleave',()=>{if(!touchUI())hover(k,false)});
     Z.appendChild(d)}
   // felt + hint line sized around the layout
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const k in ZONES){const r=ZONES[k].rect;x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.h)}
@@ -863,15 +872,32 @@ function chipEl(amount,styleDenom,size){const st=CHIPSTYLE[styleDenom];const d=d
 /* "What if this number hits?" — exact payout and net for the bets on the table right now. */
 const liveBets=()=>phase==='spinning'||phase==='payout'?roundBets:bets;
 function outcomeFor(n,B){let ret=0;const hits=[];for(const k in B){const z=ZONES[k];if(z.nums.includes(n)){const r=B[k]*(z.payout+1);ret+=r;hits.push([k,B[k],r])}}return{ret,net:ret-sum(B),tot:sum(B),hits}}
-function showNumTip(n){const B=liveBets(),tip=$('#numTip');if(!S||!sum(B)){tip.style.display='none';return}
-  const o=outcomeFor(n,B);const verdict=o.net>0?'<span class="pos">win</span>':o.ret>0?'<span style="color:#ffc46b">hit, still lose</span>':'<span class="neg">nothing pays</span>';
-  tip.innerHTML=`<div class="t">If ${lab(n)} hits · ${verdict}</div>
-    <div class="r"><span>Bet</span><b>${money(o.tot)}</b></div><div class="r"><span>Paid back</span><b>${money(o.ret)}</b></div>
-    <div class="r"><span>Net</span><b class="big ${cls(o.net)}">${smoney(o.net)}</b></div>`+
-    (o.hits.length?`<div class="h">${o.hits.map(([k,a,r])=>`${esc(ZONES[k].name)} ${money(a)} → ${money(r)}`).join('<br>')}</div>`:'');
-  tip.style.display='block';const rc=cellRect(n),W=PORTRAIT?430:1600,w=tip.offsetWidth,h=tip.offsetHeight;
-  let x=rc.x+rc.w/2-w/2;x=Math.max(6,Math.min(W-w-6,x));let y=rc.y-h-8;if(y<64)y=rc.y+rc.h+8;tip.style.left=x+'px';tip.style.top=y+'px'}
-function hideNumTip(){$('#numTip').style.display='none'}
+/* The box always reads the live bets: renderAll refreshes it, and on touch it fades by itself and comes back with the next bet. */
+let tipKey=null,tipT1=0,tipT2=0;
+let lastPtr='',hlT=0;
+['pointerdown','pointermove'].forEach(t=>document.addEventListener(t,e=>{lastPtr=e.pointerType==='mouse'?'mouse':'touch'},{capture:true,passive:true}));
+const touchUI=()=>lastPtr?lastPtr==='touch':matchMedia('(hover:none)').matches;
+const clearHl=()=>document.querySelectorAll('#layout .hl').forEach(e=>e.classList.remove('hl'));
+function drawTip(k){const z=ZONES[k],B=liveBets(),tip=$('#numTip');if(!S||!sum(B)){tip.style.display='none';return false}
+  const one=z.nums.length===1,os=z.nums.map(n=>outcomeFor(n,B)),tot=os[0].tot;
+  const lo=os.reduce((a,o)=>o.net<a.net?o:a),hi=os.reduce((a,o)=>o.net>a.net?o:a);
+  const span=(f,x,y)=>x===y?f(x):`${f(x)} to ${f(y)}`;
+  const verdict=lo.net>0?'<span class="pos">win</span>':hi.net>0?'<span style="color:#ffc46b">can win</span>':lo.net===0&&hi.net===0?'break even':hi.ret>0?'<span style="color:#ffc46b">hit, still lose</span>':'<span class="neg">nothing pays</span>';
+  tip.innerHTML=`<div class="t">If ${one?lab(z.nums[0]):esc(z.name)} hits · ${verdict}</div>
+    <div class="r"><span>Bet</span><b>${money(tot)}</b></div><div class="r"><span>Paid back</span><b>${span(money,lo.ret,hi.ret)}</b></div>
+    <div class="r"><span>Net</span><b class="big ${cls(lo.net===hi.net||lo.net>0?lo.net:hi.net>0?0:lo.net)}">${span(smoney,lo.net,hi.net)}</b></div>`+
+    (one&&os[0].hits.length?`<div class="h">${os[0].hits.map(([k,a,r])=>`${esc(ZONES[k].name)} ${money(a)} → ${money(r)}`).join('<br>')}</div>`:'');
+  tip.style.display='block';const rc=one?cellRect(z.nums[0]):z.rect,W=PORTRAIT?430:1600,w=tip.offsetWidth,h=tip.offsetHeight;
+  let x=rc.x+rc.w/2-w/2;x=Math.max(6,Math.min(W-w-6,x));let y=rc.y-h-8;if(y<64)y=rc.y+rc.h+8;tip.style.left=x+'px';tip.style.top=y+'px';return true}
+function showTip(k){clearTimeout(tipT1);clearTimeout(tipT2);$('#numTip').classList.remove('fade');tipKey=k;
+  if(!drawTip(k)||!touchUI())return;
+  tipT1=setTimeout(()=>{$('#numTip').classList.add('fade');tipT2=setTimeout(hideNumTip,470)},2600)}
+function hideNumTip(){clearTimeout(tipT1);clearTimeout(tipT2);tipKey=null;const t=$('#numTip');t.style.display='none';t.classList.remove('fade')}
+function refreshTip(){if(tipKey)drawTip(tipKey)}
+/* A new phase means different bets: phones have no mouse-out to close the box, so close it here. */
+function phaseTip(){if(touchUI()){hideNumTip();clearHl();hintKey=null}}
+/* Phone: stand the marker beside the number, clear of chips on the number and on the lines above and below it. */
+function placeDolly(n){const r=cellRect(n),d=$('#dolly');d.style.left=(PORTRAIT?r.x+r.w*.25-10.5:r.x+r.w/2-15)+'px';d.style.top=(PORTRAIT?r.y+r.h/2-15:r.y+r.h/2-40)+'px';d.style.display='block'}
 function renderNets(){const B=liveBets(),on=settings.showNets&&S&&sum(B)>0;
   for(const n of [37,0,...range(1,36)]){const c=cellEls[n];if(!c)continue;let t=c.querySelector('.netTag');
     if(!on){if(t)t.remove();continue}
@@ -879,9 +905,13 @@ function renderNets(){const B=liveBets(),on=settings.showNets&&S&&sum(B)>0;
     const o=outcomeFor(n,B);t.textContent=smoney(o.net);t.className='netTag '+(o.net>0?'up':o.ret>0?'mixed':'down')}}
 function toggleNets(){settings.showNets=!settings.showNets;saveSettings();renderNets();renderStrategy();
   toast(settings.showNets?'Showing the net on every number for the bets on the table':'Number nets hidden')}
-function hover(k,on){if(k&&ZONES[k].type==='straight'){if(on)showNumTip(ZONES[k].nums[0]);else hideNumTip()}else if(!on)hideNumTip();
+function hover(k,on){if(on&&touchUI()){clearHl();clearTimeout(hlT);hlT=setTimeout(clearHl,2600)}
+  if(k&&ZONES[k].type==='straight'){if(on)showTip(k);else hideNumTip()}else if(!on)hideNumTip();
   if(k){const z=ZONES[k];z.nums.forEach(n=>cellEls[n].classList.toggle('hl',on));if(!z.edge&&cellEls[k])cellEls[k].classList.toggle('hl',on)}
-  if(on&&k){const z=ZONES[k];const amt=bets[k]||0;$('#hintL').innerHTML=`<b>${z.name}</b> · pays ${z.payout}:1`+(S?` · max ${money(zoneMax(k))}`:'')+(amt?` · on it: <b>${money(amt)}</b>`:'')}
+  hintKey=on&&k?k:null;renderHint()}
+let hintKey=null;
+function renderHint(){const k=hintKey;
+  if(k){const z=ZONES[k];const amt=liveBets()[k]||0;$('#hintL').innerHTML=`<b>${z.name}</b> · pays ${z.payout}:1`+(S?`<span class="hmax"> · max ${money(zoneMax(k))}</span>`:'')+(amt?` · on it: <b>${money(amt)}</b>`:'')}
   else $('#hintL').textContent=PORTRAIT?'Tap a chip, then the table. Hold a bet to pick it up.':'Click a chip, then the layout. Right-click a bet to pick it up.'}
 
 /* ======================= game state ======================= */
@@ -911,7 +941,7 @@ function place(k){if(!canBet())return;let a=selDenom;const cur=bets[k]||0,mx=zon
   if(cur>=mx){toast(`Table max on ${ZONES[k].name} is ${money(mx)}`,true);return}
   if(cur+a>mx){a=mx-cur;toast(`Capped at the ${money(mx)} table max`,true)}
   if(S.bankroll<a){toast(S.bankroll>0?`Only ${money(S.bankroll)} left in your stack. Pick a smaller chip.`:'Out of chips',true);return}
-  pushUndo();bets={...bets,[k]:cur+a};S.bankroll-=a;sfx.chip();$('#dolly').style.display='none';renderAll();hover(k,true)}
+  pushUndo();bets={...bets,[k]:cur+a};S.bankroll-=a;sfx.chip();$('#dolly').style.display='none';renderAll();hover(k,true);if(touchUI())showTip(k)}
 function removeBet(k){if(!canBet()||!bets[k])return;pushUndo();const nb={...bets};delete nb[k];setBets(nb);sfx.chip();renderAll()}
 function undo(){if(!canBet()||!undoStack.length)return;setBets(undoStack.pop());sfx.chip();renderAll()}
 function clearBets(){if(!canBet()||!tableTotal())return;pushUndo();setBets({});renderAll()}
@@ -930,7 +960,7 @@ function minCheck(b=bets){let inside=0;for(const k in b)if(ZONES[k].inside)insid
 function startBetting(carry={}){
   if(grp.on)return gStartBetting();
   if(web.invite&&fb.on&&!web.code)setTimeout(webAutoJoin,500);
-  phase='betting';bets={};undoStack=[];
+  phase='betting';phaseTip();bets={};undoStack=[];
   if(walkAfter){walkAfter=false;S.bankroll+=0;walkAway(carry);return}
   setBets(carry);
   if(auto){if(!autoPlaceForRound())renderAll()}
@@ -947,7 +977,7 @@ function startBetting(carry={}){
 function closeBets(){
   if(phase!=='betting'||!inPlay)return;
   if(grp.on)return gCloseBets();
-  phase='spinning';$('#dolly').style.display='none';
+  phase='spinning';phaseTip();$('#dolly').style.display='none';
   const mc=minCheck();const kicked=[];
   if(mc.insideBad)for(const k in bets)if(ZONES[k].inside)kicked.push(k);
   kicked.push(...mc.badOutside);
@@ -984,7 +1014,7 @@ function onLanded(idx){
   const zoomX=settings.zoom?1300:0;
   say(spoken(n));
   setTimeout(()=>showPlaque(n),settings.zoom?2500:0);
-  const r=cellRect(n);const d=$('#dolly');d.style.left=(r.x+r.w/2-15)+'px';d.style.top=(r.y+r.h/2-(PORTRAIT?30:40))+'px';d.style.display='block';
+  placeDolly(n);
   win.forEach(k=>{const el=chipEls[k];if(el){el.classList.add('win');const p=document.createElement('div');p.className='payf';
     p.textContent='+'+money(roundBets[k]*ZONES[k].payout);p.style.left=(ZONES[k].chip.x-20)+'px';p.style.top=(ZONES[k].chip.y-40)+'px';$('#chips').appendChild(p);setTimeout(()=>p.remove(),1900)}});
   if(wager>0&&ret>0){sfx.win();if(net>0)center(`WIN · NET ${smoney(net)}`,true,2200);else if(net===0)center(`PUSH · NET $0`,false,2200);else{center(`PAID ${money(ret)} · NET ${smoney(net)}`,false,2600);$('#centerMsg').classList.add('mixed')}}
@@ -1418,7 +1448,7 @@ function updateStatus(t){const st=$('#statusText'),f=$('#timerFill');
   else{st.textContent='BUY IN TO PLAY';st.style.color='#ffe6a0';f.style.width='0%'}}
 
 /* ======================= rendering ======================= */
-function renderAll(){renderChips();renderNets();renderRack();renderTop();renderBetInfo();renderStrategy();renderStats();renderAutoBar();mpPresence();renderGroup();if(mp.on)renderOnline()}
+function renderAll(){renderChips();renderNets();refreshTip();renderHint();renderRack();renderTop();renderBetInfo();renderStrategy();renderStats();renderAutoBar();mpPresence();renderGroup();if(mp.on)renderOnline()}
 function renderChips(){
   if(grp.on){for(const k in chipEls){chipEls[k].remove();delete chipEls[k]}renderGroupChips();const mc=phase==='betting'&&S?minCheck():null;
     for(const k of ['col1','col2','col3','doz1','doz2','doz3','low','even','red','black','odd','high'])cellEls[k].classList.toggle('under',!!mc&&mc.badOutside.includes(k));return}
@@ -1456,7 +1486,7 @@ function renderStrategy(){const el=$('#hintR');if(!S){el.innerHTML='';return}con
   const run=runFor(sid);const pr=auto?auto.progName:(run.length>=3?detectProg(run):'');
   const known=sid.startsWith('k:');const fresh=isNewSid(sid);
   const saved=lib.data&&libItems().some(x=>sidOf(x.bets)===sid);
-  el.innerHTML=`<span class="sname">Strategy: ${esc(nameOf(sid))}${pr?` · ${esc(pr)}`:''} <i>${saved?'(saved)':known?'(known system)':fresh?'(new, auto-named)':'(your pattern)'}</i></span><a href="#" class="tolab${settings.showNets?' on':''}" id="netsT" title="Show the net on every number (N)">Nets</a><a href="#" class="tolab" id="toLab">＋ Lab</a>`;
+  el.innerHTML=`<span class="sname">Strategy: ${esc(nameOf(sid))}${pr?` · ${esc(pr)}`:''} <i>${saved?'(saved)':known?'(known system)':fresh?'(new, auto-named)':'(your pattern)'}</i></span><a href="#" class="tolab${settings.showNets?' on':''}" id="netsT" title="Show what you'd win or lose on every number (N)">${settings.showNets?'Hide net wins':'See net wins'}</a><a href="#" class="tolab" id="toLab">＋ Lab</a>`;
   el.title=describeSid(sid)}
 function renderAutoBar(){const b=$('#autoBar');if(!auto){b.style.display='none';return}b.style.display='flex';
   $('#autoTxt').textContent=`AUTO ▶ ${auto.name} · spin ${auto.spins+1}${auto.maxSpins?'/'+auto.maxSpins:''} · ×${autoMult()} · auto net ${smoney(auto.net)}`}
@@ -2256,7 +2286,7 @@ function gSave(){if(!grp.on)return;gStash();
   store.set('rr_group',{cur:grp.cur,savedAt:Date.now(),players:grp.players.map(p=>{const s=JSON.parse(JSON.stringify(p.S));s.bankroll=p.S.bankroll+gTable(p);
     return{name:p.name,color:p.color,S:s,lastBets:p.lastBets}})})}
 /* ---- round steps for the whole table ---- */
-function gStartBetting(){phase='betting';
+function gStartBetting(){phase='betting';phaseTip();
   const leaving=grp.players.filter(p=>p.walkAfter);
   if(leaving.length){gStash();leaving.forEach(p=>{if(p.carry){p.S.bankroll+=sum(p.carry);p.carry=null}p.bets={};p.roundBets={}});if(gRemove(leaving))return}
   gEach(p=>{bets={};undoStack=[];setBets(p.carry||{});p.carry=null;
@@ -2267,7 +2297,7 @@ function gStartBetting(){phase='betting';
   renderAll();
   const broke=grp.players.filter(p=>p.S.bankroll+sum(p.bets)<=0).map(p=>p.name);
   if(broke.length)toast(`${broke.join(', ')} ${broke.length>1?'are':'is'} out of chips. Click their window to add chips or walk away.`,true,4200)}
-function gCloseBets(){phase='spinning';$('#dolly').style.display='none';const notes=[];
+function gCloseBets(){phase='spinning';phaseTip();$('#dolly').style.display='none';const notes=[];
   gEach(p=>{const mc=minCheck();const kicked=[];if(mc.insideBad)for(const k in bets)if(ZONES[k].inside)kicked.push(k);kicked.push(...mc.badOutside);
     if(kicked.length){let amt=0;const nb={...bets};kicked.forEach(k=>{amt+=nb[k];delete nb[k]});bets=nb;S.bankroll+=amt;S.kicked+=amt;notes.push(`${p.name} ${money(amt)}`)}
     roundBets={...bets};bets={};undoStack=[];if(sum(roundBets)>0)lastBets={...roundBets}});
@@ -2276,7 +2306,7 @@ function gCloseBets(){phase='spinning';$('#dolly').style.display='none';const no
 function gOnLanded(n){const res=[];
   gEach((p,i)=>{const r=settle(n);const carry={};if(settings.leaveUp)r.win.forEach(k=>carry[k]=roundBets[k]);p.carry=carry;r.pay=r.win.map(k=>[k,roundBets[k]*ZONES[k].payout]);if(r.wager>0)res.push({p,i,...r})});
   saveCurrent();const zoomX=settings.zoom?1300:0;say(spoken(n));setTimeout(()=>showPlaque(n),settings.zoom?2500:0);
-  const rc=cellRect(n);const d=$('#dolly');d.style.left=(rc.x+rc.w/2-15)+'px';d.style.top=(rc.y+rc.h/2-(PORTRAIT?30:40))+'px';d.style.display='block';
+  placeDolly(n);
   grp.fx={n,win:new Set(res.flatMap(r=>r.win.map(k=>r.i+':'+k))),sweep:false};
   const stackY={};res.forEach(r=>r.pay.forEach(([k,amt])=>{const z=ZONES[k],j=stackY[k]=(stackY[k]||0)+1;const f=document.createElement('div');f.className='payf';
     f.style.color=GP_COLORS[r.p.color].c;f.textContent=`${r.p.name} +${money(amt)}`;
