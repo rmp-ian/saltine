@@ -78,10 +78,17 @@ function crumb(x,y,stay,spread){
   const a=e.animate([{transform:at(x+rnd(-20,20),y+rnd(-20,20),0),opacity:1},{transform:at(tx,ty,r),opacity:stay?1:0}],{duration:rnd(480,850),easing:'cubic-bezier(.3,-.4,.7,1)'});
   if(!stay)a.onfinish=()=>e.remove();
 }
+/* Private count: write-only (the database refuses to let visitors read it). Holds two totals, nothing about the visitor. */
+function tally(first){
+  if(location.hostname!=='saltine.wtf')return;
+  const one={'.sv':{increment:1}},body={crackersEaten:one};if(first)body.peopleWhoAteHim=one;
+  fetch('https://eastlin-roulette-default-rtdb.firebaseio.com/saltine.json?print=silent',{method:'PATCH',body:JSON.stringify(body),keepalive:true}).catch(()=>{});
+}
 btn.onclick=()=>{
   if(gone)return;
   if(n===BITES.length){
     gone=true;sal.remove();btn.classList.add('gone');btn.setAttribute('aria-disabled','true');btn.setAttribute('aria-label','Only crumbs left. Refresh the page to bring him back.');
+    tally(!mad);
     try{localStorage.setItem('saltine.eaten','1')}catch(e){}
     for(let i=0;i<54;i++)crumb(200,200,i<40,true);
     return;
