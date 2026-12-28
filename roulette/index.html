@@ -20,11 +20,12 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#0b0705;overflow:hidden;overscroll-behavior:none;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:#f3e9d2;user-select:none;-webkit-user-select:none}
 :root{color-scheme:dark}
-#wrap{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);overflow:hidden}
+#wrap{background:radial-gradient(ellipse at 62% 38%,#2b1b10 0%,#160d07 55%,#0b0604 100%);position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-  background:radial-gradient(ellipse at 62% 38%,#2b1b10 0%,#160d07 55%,#0b0604 100%)}
+  /* set by fit(): --sw/--sh are the size of the play area, --ox/--oy the spare room on each side of it */
+  --sw:1600px;--sh:900px;--ox:0px;--oy:0px}
 /* ---------- top bar ---------- */
-#topbar{position:absolute;left:0;top:0;width:1600px;height:60px;display:flex;align-items:center;gap:12px;padding:0 14px;
+#topbar{position:absolute;left:calc(0px - var(--ox));top:calc(0px - var(--oy));width:calc(var(--sw) + 2*var(--ox));height:60px;display:flex;align-items:center;gap:12px;padding:0 14px;
   background:linear-gradient(#21150c,#100905);border-bottom:1px solid #4d3420;box-shadow:0 4px 18px rgba(0,0,0,.5);z-index:20}
 .brand{font-family:Georgia,serif;font-size:19px;font-weight:700;letter-spacing:2px;color:#e8c46a;white-space:nowrap;line-height:1.05}
 .brand small{display:block;font-family:'Segoe UI',sans-serif;font-size:10px;letter-spacing:1.2px;color:#8fd6a8;font-weight:700}
@@ -34,9 +35,10 @@ html,body{height:100%;background:#0b0705;overflow:hidden;overscroll-behavior:non
 .pos{color:#5fe08f}.neg{color:#ff6b6b}
 #status{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
 #topbar>.btn{white-space:nowrap}
-#statusText{font-size:14px;font-weight:800;letter-spacing:1.5px;color:#ffe6a0;white-space:nowrap}
-#timerBar{width:300px;height:6px;border-radius:4px;background:#3a2a1a;overflow:hidden}
-#timerFill{height:100%;width:0;background:linear-gradient(90deg,#e05050,#f2c14e,#5fe08f);transition:width .1s linear}
+#statusText{will-change:transform;font-size:14px;font-weight:800;letter-spacing:1.5px;color:#ffe6a0;white-space:nowrap}
+/* The bar moves by transform, on its own layer. Resizing it every frame next to changing text left scraps of old text on iPhones. */
+#timerBar{will-change:transform;width:300px;height:6px;border-radius:4px;background:#3a2a1a;overflow:hidden}
+#timerFill{height:100%;width:100%;transform:scaleX(0);transform-origin:0 50%;will-change:transform;background:linear-gradient(90deg,#e05050,#f2c14e,#5fe08f);transition:transform .1s linear}
 .btn{font-family:inherit;background:linear-gradient(#3e2c1b,#24180d);border:1px solid #8a6a3a;color:#f3e3bf;border-radius:10px;padding:9px 14px;
   font-weight:800;font-size:13px;letter-spacing:1.2px;cursor:pointer;text-transform:uppercase;transition:transform .08s,border-color .15s,filter .15s}
 .btn:hover{border-color:#ffd54a;filter:brightness(1.15)}
@@ -189,7 +191,7 @@ body.portrait table.hist td,body.portrait table.hist th{padding:6px 5px}
   opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;max-width:860px;text-align:center}
 #toast div.show{opacity:1;transform:none}
 #toast div.warn{border-color:#ff6b6b;color:#ffd0d0}
-#modal{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(5,3,2,.72);backdrop-filter:blur(3px)}
+#modal{position:absolute;inset:calc(0px - var(--oy)) calc(0px - var(--ox));z-index:50;display:none;align-items:center;justify-content:center;background:rgba(5,3,2,.72);backdrop-filter:blur(3px)}
 #modal.show{display:flex}
 #mbox{width:660px;max-height:860px;overflow:auto;background:linear-gradient(#24170d,#160d07);border:1px solid #c9a24a;border-radius:20px;padding:26px 34px;box-shadow:0 30px 80px rgba(0,0,0,.8)}
 #mbox.wide{width:1240px}
@@ -258,7 +260,7 @@ body.portrait #seats .seat.open{display:none}
 .lnk{background:none;border:none;color:#e8c46a;font-size:11px;cursor:pointer;text-decoration:underline;padding:0 2px}
 #shareBar{position:absolute;left:606px;top:66px;width:968px;display:none;align-items:center;justify-content:center;gap:10px;z-index:10;
   background:rgba(15,40,25,.96);border:1px solid #5fe08f;border-radius:12px;padding:6px 12px;font-size:13px;color:#d8f5e0}
-body.portrait #shareBar{left:6px;top:270px;width:418px;flex-wrap:wrap;font-size:12px}
+body.portrait #shareBar{left:6px;top:270px;width:calc(var(--sw) - 12px);flex-wrap:wrap;font-size:12px}
 body.portrait .pitem.lib{flex-wrap:wrap}
 body.portrait .pitem .acts{max-width:none;width:100%;justify-content:flex-start;padding-left:30px}
 .custom{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:#a88e6a;white-space:nowrap}
@@ -313,7 +315,7 @@ body.grp #stats{display:none}
   text-shadow:0 1px 2px #000;padding:0;transition:transform .12s}
 .gdisc.on{border-color:#ffd54a;transform:translateY(-3px);box-shadow:0 0 10px var(--pc)}
 .gwho{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#gSel{display:none;position:absolute;left:8px;top:748px;width:414px;height:28px;gap:4px;z-index:6}
+#gSel{display:none;position:absolute;left:8px;top:calc(var(--sh) - 112px);width:calc(var(--sw) - 16px);height:28px;gap:4px;z-index:6}
 body.grp.portrait #gSel{display:flex}
 body.grp.portrait #hint{display:none}
 .gpill{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:0 6px;border-radius:14px;border:1px solid #6a4c2a;background:#1d130b;color:#d8c39d;
@@ -371,7 +373,7 @@ body.mp.web:not(.portrait) #seats{display:none}
 .reacts{display:flex;gap:4px}
 .reacts button{flex:1;background:#1d130b;border:1px solid #4a3220;border-radius:8px;font-size:16px;line-height:1;padding:4px 0;cursor:pointer}
 .reacts button:hover{border-color:#c9a24a}
-#chatTick{display:none;position:absolute;left:8px;top:748px;width:414px;height:28px;align-items:center;gap:6px;z-index:6;font-size:11px;color:#d8c39d}
+#chatTick{display:none;position:absolute;left:8px;top:calc(var(--sh) - 112px);width:calc(var(--sw) - 16px);height:28px;align-items:center;gap:6px;z-index:6;font-size:11px;color:#d8c39d}
 body.portrait.mp.web #chatTick{display:flex}
 body.portrait.mp.web #hint{display:none}
 #chatTick .last{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#140c07;border:1px solid #33241a;border-radius:14px;padding:4px 10px}
@@ -410,7 +412,7 @@ body.portrait .ochip::before{inset:3px}
 .sset .note{font-size:11px;margin-top:6px}
 .sset .mrow{margin-top:14px}
 .sset .mrow .btn{padding:10px;font-size:13px}
-body.portrait #mbox.sset{width:414px;padding:12px 14px}
+body.portrait #mbox.sset{width:min(520px,calc(var(--sw) - 16px));padding:12px 14px}
 body.portrait .sset h2{font-size:20px!important}
 body.portrait .sset .scol{grid-template-columns:1fr;gap:0}
 body.portrait .sset label.l{margin:7px 0 4px!important;font-size:10px}
@@ -424,13 +426,14 @@ body.portrait .sset .mrow .btn{padding:8px;font-size:11px}
 /* wheel map: hold Tab (or press and hold the wheel) to see the number order */
 #wmap{position:absolute;top:68px;right:14px;width:560px;z-index:30;background:linear-gradient(#21150c,#120a05);border:1px solid #c9a24a;border-radius:18px;
   box-shadow:-18px 0 50px rgba(0,0,0,.7);padding:14px 18px 12px;transform:translateX(120%);transition:transform .16s ease-out;pointer-events:none}
+#wmap:not(.show){visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
 #wmap.show{transform:none}
 #wmap .wh{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:2px;color:#a88e6a;text-transform:uppercase;font-weight:700}
 #wmap .wh b{font-family:Georgia,serif;font-size:20px;letter-spacing:1px;color:#e8c46a;text-transform:none}
 #wmap svg{display:block;width:100%;height:auto;margin:6px 0 4px}
 #wmap .wl{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:11.5px;color:#c8b28d}
 #wmap .wl i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
-body.portrait #wmap{top:62px;right:8px;width:414px;padding:10px 12px}
+body.portrait #wmap{top:62px;right:calc(50% - 207px);width:414px;padding:10px 12px}
 #wheel{cursor:help}
 
 /* ---------- phone portrait ---------- */
@@ -440,8 +443,8 @@ body.rotate #rotateMsg{display:flex}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.menu .btn{padding:15px 8px;font-size:13px}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 0 12px}
 .copybox{width:100%;height:220px;background:#0f0905;color:#f3e9d2;border:1px solid #6a4c2a;border-radius:8px;font:11px ui-monospace,Menlo,monospace;padding:8px}
-body.portrait #stage{width:430px;height:860px}
-body.portrait #topbar{width:430px;height:60px;flex-wrap:wrap;align-content:center;gap:1px 12px;padding:3px 10px}
+body.portrait #stage{width:var(--sw);height:var(--sh)}
+body.portrait #topbar{height:60px;flex-wrap:wrap;align-content:center;gap:1px 12px;padding:3px 10px}
 body.portrait .brand{display:none}
 body.portrait .tb{min-width:0}
 body.portrait .tb .k{font-size:8.5px;letter-spacing:1px}
@@ -449,13 +452,13 @@ body.portrait .tb .v{font-size:15px}
 body.portrait #topbar>.btn{display:none}
 body.portrait #topbar>#bMenu{display:block;margin-left:auto;padding:5px 12px;font-size:12px;letter-spacing:1px}
 body.portrait #status{order:10;flex:0 0 100%;flex-direction:row;justify-content:space-between;gap:8px}
-body.portrait #statusText{font-size:10.5px;letter-spacing:1.4px}
-body.portrait #timerBar{width:110px;height:4px}
+body.portrait #statusText{flex:1;font-size:10.5px;letter-spacing:1.4px}
+body.portrait #timerBar{flex:none;width:110px;height:4px}
 body.portrait #wheel{left:6px;top:64px;width:204px;height:204px;filter:drop-shadow(0 10px 14px rgba(0,0,0,.75))}
 body.portrait #plaque{left:72px;top:130px;width:72px;height:72px;border-width:3px}
 body.portrait #plaque .n{font-size:30px}
 body.portrait #plaque .c{font-size:8px;letter-spacing:2px}
-body.portrait #hist{left:216px;top:66px;width:206px;height:200px;padding:8px 10px;border-radius:12px}
+body.portrait #hist{left:216px;top:66px;width:calc(var(--sw) - 224px);height:200px;padding:8px 10px;border-radius:12px}
 body.portrait #lastNums{height:58px;gap:4px;margin:6px 0}
 body.portrait #lastNums .ln{width:26px;height:26px;font-size:11px}
 body.portrait .dist{grid-template-columns:46px 1fr;gap:4px 6px;font-size:9.5px}
@@ -473,7 +476,7 @@ body.portrait .diamond{width:20px;height:20px}
 body.portrait .chip{font-size:9px}
 body.portrait .chip::before{inset:3px}
 body.portrait #dolly{transform:scale(.7);transform-origin:top left}
-body.portrait #hint{left:8px;top:751px;width:414px;height:27px;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:8px;row-gap:0;font-size:11px;line-height:1.2;white-space:normal}
+body.portrait #hint{left:8px;top:calc(var(--sh) - 109px);width:calc(var(--sw) - 16px);height:27px;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:8px;row-gap:0;font-size:11px;line-height:1.2;white-space:normal}
 body.portrait #hintR{display:contents}
 body.portrait #hint a.tolab{margin:0;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;grid-row:1/3}
 body.portrait #netsT{grid-column:1}
@@ -483,7 +486,7 @@ body.portrait:not(.fun) #hintL{white-space:nowrap;overflow:hidden;text-overflow:
 body.portrait:not(.fun) .hmax{display:none}
 body.portrait.fun #hintL{grid-row:1/3}
 body.portrait #hintR>.sname,body.portrait #hintR>i{grid-column:3;grid-row:2;font-size:10px;font-weight:600;color:#ffe6a0}
-body.portrait #rack{left:6px;top:780px;width:418px;height:76px;padding:4px 8px;gap:8px;border-radius:12px}
+body.portrait #rack{left:6px;top:calc(var(--sh) - 80px);width:calc(var(--sw) - 12px);height:76px;padding:4px 8px;gap:8px;border-radius:12px}
 body.portrait #rackChips{gap:6px;height:auto;align-items:center}
 body.portrait .rchip{width:40px;height:40px;font-size:11px}
 body.portrait .rchip.sel{transform:translateY(-4px)}
@@ -493,11 +496,11 @@ body.portrait #actions .btn{padding:5px 2px;font-size:10px;letter-spacing:.4px}
 body.portrait #actions .btn small{display:none}
 body.portrait #spinBtn{grid-column:span 2;font-size:11px !important}
 body.portrait #centerMsg{top:440px;margin-left:0;font-size:28px;padding:8px 18px;letter-spacing:2px}
-body.portrait #toast{left:0;width:430px;top:282px;padding:0 10px}
+body.portrait #toast{left:0;width:var(--sw);top:282px;padding:0 10px}
 body.portrait #toast div{font-size:12px;padding:7px 12px}
-body.portrait #autoBar{left:0;width:430px;top:268px}
+body.portrait #autoBar{left:0;width:var(--sw);top:268px}
 body.portrait #autoBar div{font-size:10px;padding:3px 10px}
-body.portrait #mbox,body.portrait #mbox.wide,body.portrait #mbox.xwide{width:414px;max-height:844px;padding:16px 14px;border-radius:16px}
+body.portrait #mbox,body.portrait #mbox.wide,body.portrait #mbox.xwide{width:min(520px,calc(var(--sw) - 16px));max-height:calc(var(--sh) - 16px);padding:16px 14px;border-radius:16px}
 body.portrait #mbox h2{font-size:22px}
 body.portrait .bigv{font-size:34px}
 body.portrait .netbig{font-size:42px}
@@ -507,6 +510,7 @@ body.portrait .labgrid{grid-template-columns:1fr}
 body.portrait .labcol{max-height:none !important;overflow:visible !important;padding-right:0 !important}
 body.portrait .mrow{flex-wrap:wrap}
 body.portrait .mrow .btn{padding:11px 8px;font-size:12px;flex:1 1 40%}
+body.portrait #mCsv,body.portrait #mHome{order:1}body.portrait #mNew{flex-basis:100%}
 body.portrait .seg{gap:6px}
 body.portrait .seg .btn{padding:8px 6px;font-size:11px}
 body.portrait .tabs{flex-wrap:wrap}
@@ -555,7 +559,7 @@ body.portrait #wmHint .p{display:block}
 #hostBar>div{pointer-events:auto;width:560px;text-align:center;background:rgba(48,10,8,.97);border:2px solid #ffd54a;border-radius:18px;padding:18px 24px;box-shadow:0 20px 60px rgba(0,0,0,.75);color:#ffe9d2;font-size:15px;line-height:1.45}
 #hostBar b{display:block;font-family:Georgia,serif;font-size:25px;color:#ffe6a0;margin-bottom:4px}
 #hostBar .btn{margin-top:14px;height:46px;padding:0 26px;font-size:15px}
-body.portrait #hostBar{left:8px;top:372px;width:414px}
+body.portrait #hostBar{left:8px;top:372px;width:calc(var(--sw) - 16px)}
 body.portrait #hostBar>div{width:396px;padding:14px;font-size:13px}
 body.portrait #hostBar b{font-size:20px}
 @media (prefers-reduced-motion:reduce){#wmHint.new{animation:none;box-shadow:0 0 14px rgba(255,213,74,.6)}}
@@ -739,12 +743,15 @@ const spoken=n=>n===37?'Double zero, green':n===0?'Zero, green':`${n}, ${colorOf
    1-2-3 across, outside bets down the left side). */
 let PORTRAIT=false;
 const ZW=66,GX=700,GY=112,CW=64,CH=84,COLW=66,DH=56,EH=56;          // desktop
-const P_Y0=296,P_ZH=34,P_RH=31,P_CB=32,P_XN=110,P_NW=100,P_DW=44,P_EW=44; // phone portrait
+const P_Y0=296;let P_ZH=34,P_RH=31,P_CB=32,P_XN=110,P_NW=100,P_DW=44,P_EW=44; // phone portrait, at its smallest (430 x 860)
+/* The phone layout takes the shape of the screen: a shorter screen gets wider columns, a taller one gets taller rows. */
+let SW=1600,SH=900;
+function sizePhone(){const w=SW-430,h=SH-860;P_NW=100+w/4;P_DW=P_EW=44+w/8;P_XN=22+P_DW+P_EW;P_ZH=34+h/14;P_RH=31+h/14;P_CB=32+h/14}
 const GEO={
   land:{X:(u,v)=>u<0?GX+u*ZW:u<=12?GX+u*CW:GX+12*CW+(u-12)*COLW, Y:(u,v)=>v<=3?GY+v*CH:v<=4?GY+3*CH+(v-3)*DH:GY+3*CH+DH+(v-4)*EH,
     cellU:CW,cellV:CH,zeroU:ZW,thick:20,corner:24,mU:14,mV:14,chipIn:36,chipOut:42,rack:{x:760,y:575},dealerY:70},
   port:{X:(u,v)=>v<=3?P_XN+(3-v)*P_NW:v<=4?P_XN-(v-3)*P_DW:P_XN-P_DW-(v-4)*P_EW, Y:(u,v)=>u<0?P_Y0+(u+1)*P_ZH:u<=12?P_Y0+P_ZH+u*P_RH:P_Y0+P_ZH+12*P_RH+(u-12)*P_CB,
-    cellU:P_RH,cellV:P_NW,zeroU:P_ZH,thick:13,corner:19,mU:5,mV:16,chipIn:24,chipOut:28,rack:{x:150,y:800},dealerY:250}};
+    get cellU(){return P_RH},get cellV(){return P_NW},get zeroU(){return P_ZH},thick:13,corner:19,mU:5,mV:16,chipIn:24,chipOut:28,get rack(){return{x:150,y:SH-60}},dealerY:250}};
 const G=()=>PORTRAIT?GEO.port:GEO.land;
 const ptUV=(u,v)=>({x:G().X(u,v),y:G().Y(u,v)});
 function rectUV(u0,u1,v0,v1){const a=ptUV(u0,v0),b=ptUV(u1,v1);return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}}
@@ -887,7 +894,7 @@ function drawTip(k){const z=ZONES[k],B=liveBets(),tip=$('#numTip');if(!S||!sum(B
     <div class="r"><span>Bet</span><b>${money(tot)}</b></div><div class="r"><span>Paid back</span><b>${span(money,lo.ret,hi.ret)}</b></div>
     <div class="r"><span>Net</span><b class="big ${cls(lo.net===hi.net||lo.net>0?lo.net:hi.net>0?0:lo.net)}">${span(smoney,lo.net,hi.net)}</b></div>`+
     (one&&os[0].hits.length?`<div class="h">${os[0].hits.map(([k,a,r])=>`${esc(ZONES[k].name)} ${money(a)} → ${money(r)}`).join('<br>')}</div>`:'');
-  tip.style.display='block';const rc=one?cellRect(z.nums[0]):z.rect,W=PORTRAIT?430:1600,w=tip.offsetWidth,h=tip.offsetHeight;
+  tip.style.display='block';const rc=one?cellRect(z.nums[0]):z.rect,W=SW,w=tip.offsetWidth,h=tip.offsetHeight;
   let x=rc.x+rc.w/2-w/2;x=Math.max(6,Math.min(W-w-6,x));let y=rc.y-h-8;if(y<64)y=rc.y+rc.h+8;tip.style.left=x+'px';tip.style.top=y+'px';return true}
 function showTip(k){clearTimeout(tipT1);clearTimeout(tipT2);$('#numTip').classList.remove('fade');tipKey=k;
   if(!drawTip(k)||!touchUI())return;
@@ -1424,28 +1431,30 @@ let lastFrameAt=0;
 function frame(t){lastFrameAt=performance.now();const dt=Math.min(.05,(t-lastT)/1000);lastT=t;wheelAng=rotorAt(t);updateBall(t);
   cam.k+=(cam.target-cam.k)*Math.min(1,dt*2.2);if(Math.abs(cam.target-cam.k)<.001)cam.k=cam.target;
   drawWheel();updateStatus(t);requestAnimationFrame(frame)}
-function updateStatus(t){const st=$('#statusText'),f=$('#timerFill');
-  if(webWatching()&&phase==='betting'&&!inPlay){st.textContent=`TABLE ${web.code} · PICK A SEAT TO PLAY`;st.style.color='#ffb3b3';f.style.width='0%';return}
+function updateStatus(t){const st=$('#statusText'),
+  say=(m,c)=>{if(updateStatus.m!==m){st.textContent=m;updateStatus.m=m}if(c&&updateStatus.c!==c)st.style.color=updateStatus.c=c},
+  bar=p=>{$('#timerFill').style.transform=`scaleX(${Math.max(0,Math.min(1,p))})`};
+  if(webWatching()&&phase==='betting'&&!inPlay){say(`TABLE ${web.code} · PICK A SEAT TO PLAY`,'#ffb3b3');bar(0);return}
   if(phase==='betting'&&!inPlay){
     if(mpClient()){const L=mp.launchAtLocal?mp.launchAtLocal-t:null;
-      if(L==null){st.textContent=hostPeer()?'PLACE YOUR BETS · HOST SPINS':'WAITING FOR A HOST';st.style.color='#ffe6a0';f.style.width='100%';return}
-      const left=Math.max(0,L);if(left<=900&&ball.mode==='rest')ball.mode='hidden';f.style.width=Math.min(100,left/(mp.launchSpan+REV_MS)*100)+'%';
-      st.textContent=`PLACE YOUR BETS · BALL IN ${Math.ceil(left/1000)}s`;st.style.color='#ffe6a0';return}
+      if(L==null){say(hostPeer()?'PLACE YOUR BETS · HOST SPINS':'WAITING FOR A HOST','#ffe6a0');bar(1);return}
+      const left=Math.max(0,L);if(left<=900&&ball.mode==='rest')ball.mode='hidden';bar(left/(mp.launchSpan+REV_MS));
+      say(`PLACE YOUR BETS · BALL IN ${Math.ceil(left/1000)}s`,'#ffe6a0');return}
     const paused=$('#modal').classList.contains('show')&&!(mp.on&&mp.host);   // a host never pauses the table for everyone
-    if(!launchAt){st.textContent='PLACE YOUR BETS · SPACE TO SPIN';st.style.color='#ffe6a0';f.style.width='100%';return}
-    if(paused){if(pausedLeft===null)pausedLeft=launchAt-t;st.textContent='PAUSED';return}
+    if(!launchAt){say('PLACE YOUR BETS · SPACE TO SPIN','#ffe6a0');bar(1);return}
+    if(paused){if(pausedLeft===null)pausedLeft=launchAt-t;say('PAUSED');return}
     if(pausedLeft!==null){launchAt=t+pausedLeft;pausedLeft=null}
     const left=launchAt-t;if(left<=900&&ball.mode==='rest')ball.mode='hidden';   // dealer picks the ball out of the pocket
     if(left<=0){doLaunch();return}
-    const span=(auto&&auto.pace==='fast'?700:settings.timer*1000)+REV_MS;f.style.width=Math.min(100,left/span*100)+'%';
-    st.textContent=`PLACE YOUR BETS · BALL IN ${Math.ceil(left/1000)}s`;st.style.color='#ffe6a0'}
+    const span=(auto&&auto.pace==='fast'?700:settings.timer*1000)+REV_MS;bar(left/span);
+    say(`PLACE YOUR BETS · BALL IN ${Math.ceil(left/1000)}s`,'#ffe6a0')}
   else if(phase==='betting'&&inPlay){
-    const left=Math.max(0,nmbAt-t),s=Math.ceil(left/1000);f.style.width=(left/(nmbAt-launchedAt)*100)+'%';
-    st.textContent=`LAP ${Math.floor(ball.laps||0)+1} · BETS OPEN ${s}s`;st.style.color=s<=2?'#ff8080':'#ffd27a';
+    const left=Math.max(0,nmbAt-t),s=Math.ceil(left/1000);bar(left/(nmbAt-launchedAt));
+    say(`LAP ${Math.floor(ball.laps||0)+1} · BETS OPEN ${s}s`,s<=2?'#ff8080':'#ffd27a');
     if(left<=0)closeBets()}
-  else if(phase==='spinning'){st.textContent='NO MORE BETS';st.style.color='#ffb3b3';f.style.width='0%'}
-  else if(phase==='payout'){st.textContent='PAYING';st.style.color='#a8ffc8';f.style.width='0%'}
-  else{st.textContent='BUY IN TO PLAY';st.style.color='#ffe6a0';f.style.width='0%'}}
+  else if(phase==='spinning'){say('NO MORE BETS','#ffb3b3');bar(0)}
+  else if(phase==='payout'){say('PAYING','#a8ffc8');bar(0)}
+  else{say('BUY IN TO PLAY','#ffe6a0');bar(0)}}
 
 /* ======================= rendering ======================= */
 function renderAll(){renderChips();renderNets();refreshTip();renderHint();renderRack();renderTop();renderBetInfo();renderStrategy();renderStats();renderAutoBar();mpPresence();renderGroup();if(mp.on)renderOnline()}
@@ -1641,7 +1650,8 @@ function walkAway(carry){
       <div><div class="k">Luck vs expectation</div><div class="v ${cls(luck)}">${smoney(luck)}</div></div>
     </div>
     ${Object.keys(strats).length?`<label class="l" style="margin-top:0">Strategies played</label><div class="note" style="margin-top:0">${Object.entries(strats).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`<b style="color:#f3e9d2">${esc(nameOf(k==='?'?null:k))}</b>: ${v.n} spins, <span class="${cls(v.net)}">${smoney(v.net)}</span>`).join('<br>')}</div>`:''}
-    <div class="mrow"><button class="btn" id="mCsv">Export spin log</button><button class="btn gold" id="mNew">New session</button></div>`,false,false);
+    <div class="mrow"><button class="btn" id="mCsv">Export spin log</button><button class="btn" id="mHome">Back to Saltine</button><button class="btn gold" id="mNew">New session</button></div>`,false,false);
+  $('#mHome').onclick=goHome;
   $('#mCsv').onclick=()=>exportSpins(s);$('#mNew').onclick=()=>{closeModal();showBuyIn()};
   S=null;renderHistory();
 }
@@ -2310,7 +2320,7 @@ function gOnLanded(n){const res=[];
   grp.fx={n,win:new Set(res.flatMap(r=>r.win.map(k=>r.i+':'+k))),sweep:false};
   const stackY={};res.forEach(r=>r.pay.forEach(([k,amt])=>{const z=ZONES[k],j=stackY[k]=(stackY[k]||0)+1;const f=document.createElement('div');f.className='payf';
     f.style.color=GP_COLORS[r.p.color].c;f.textContent=`${r.p.name} +${money(amt)}`;
-    f.style.left=Math.max(4,Math.min((PORTRAIT?430:1600)-90,z.chip.x-30))+'px';f.style.top=(z.chip.y-40-(j-1)*20)+'px';$('#chips').appendChild(f);setTimeout(()=>f.remove(),1900)}));
+    f.style.left=Math.max(4,Math.min(SW-90,z.chip.x-30))+'px';f.style.top=(z.chip.y-40-(j-1)*20)+'px';$('#chips').appendChild(f);setTimeout(()=>f.remove(),1900)}));
   if(res.some(r=>r.ret>0))sfx.win();
   center(`${lab(n)} ${colorOf(n).toUpperCase()}`,res.some(r=>r.net>0),2200);
   if(res.length)toast(res.map(r=>`${r.p.name} ${smoney(r.net)}${r.ret>0&&r.net<0?' (hit, still lost)':''}`).join(' · '),false,4200);
@@ -2394,8 +2404,8 @@ function gRemove(list){gStash();const act=grp.players[grp.cur];list.forEach(p=>a
     ${one?`<div class="netbig ${cls(s1.bankroll-s1.totalBuyIn)}">${smoney(s1.bankroll-s1.totalBuyIn)}</div><div style="text-align:center;color:#a88e6a">${money(s1.totalBuyIn)} in → ${money(s1.bankroll)} out · ${s1.spins.length} spins · won ${s1.wins} / lost ${s1.losses}</div>`
       :`<div class="netbig ${cls(tot)}">${smoney(tot)}</div><div style="text-align:center;color:#a88e6a">table total</div>`}
     <div class="tscroll"><table class="lt gsum"><tr><th>Player</th><th>In</th><th>Out</th><th>Net</th><th>Spins</th><th>W / L</th><th>Wagered</th></tr>${rows}</table></div>
-    <div class="mrow">${done?'<button class="btn gold" id="gxNew">New session</button>':'<button class="btn gold" id="gxOk">Back to the table</button>'}</div>`,false,!done);
-  if(done)$('#gxNew').onclick=()=>{closeModal();showBuyIn()};else $('#gxOk').onclick=closeModal;
+    <div class="mrow">${done?'<button class="btn" id="gxHome">Back to Saltine</button><button class="btn gold" id="gxNew">New session</button>':'<button class="btn gold" id="gxOk">Back to the table</button>'}</div>`,false,!done);
+  if(done){$('#gxHome').onclick=goHome;$('#gxNew').onclick=()=>{closeModal();showBuyIn()}}else $('#gxOk').onclick=closeModal;
   return done}
 
 
@@ -2520,8 +2530,8 @@ function renderChat(){const html=web.chat.length?web.chat.map(chatLine).join('')
   const last=web.chat[web.chat.length-1],tick=$('#chatLast');if(tick)tick.innerHTML=last?chatLine(last).replace(/<\/?div[^>]*>/g,''):'Table chat';
   const ob=$('#chatOpen');if(ob)ob.textContent=web.unread?`💬 ${web.unread}`:'💬 Chat';
   if(!$('#reacts').children.length)$('#reacts').innerHTML=REACTS.map(e=>`<button data-re="${e}">${e}</button>`).join('')}
-function floatReact(m){const f=document.createElement('div');f.className='react';const W=PORTRAIT?430:1600;
-  const x=PORTRAIT?40+Math.random()*330:700+Math.random()*760,y=PORTRAIT?560:300+Math.random()*120;
+function floatReact(m){const f=document.createElement('div');f.className='react';const W=SW;
+  const x=PORTRAIT?40+Math.random()*(SW-100):700+Math.random()*760,y=PORTRAIT?560:300+Math.random()*120;
   f.innerHTML=`${esc(String(m.e).slice(0,8))}<small>${esc(String(m.name||'').slice(0,14))}</small>`;f.style.left=Math.min(W-60,x)+'px';f.style.top=y+'px';$('#stage').appendChild(f);setTimeout(()=>f.remove(),2500)}
 function showChat(){web.unread=0;openModal(`<h2>Table chat</h2><div class="sub">Table ${esc(web.code||'')} · messages go to everyone seated.</div>
     <div id="chatLogM" class="chatLogM" style="overflow-y:auto;background:#0f0905;border:1px solid #33241a;border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.5"></div>
@@ -2709,11 +2719,21 @@ addEventListener('blur',()=>wheelMap(false));
     if(mp.on&&!mp.host&&!hostPeer())toast('Could not take over yet. Try again.',true);
     busy=false;b.disabled=false;b.textContent='Take over as host';bar.classList.remove('show');since=0}}
 let WK=1;
-function fit(){const w=$('#wrap'),vv=window.visualViewport,W0=Math.min(w.clientWidth||innerWidth,vv?vv.width:1e9),H0=Math.min(w.clientHeight||innerHeight,vv?vv.height:1e9);const port=W0<760||H0>W0*1.1;
-  if(port!==PORTRAIT){PORTRAIT=port;applyOrientation()}
-  document.body.classList.toggle('rotate',port&&W0>H0&&H0<500);
-  const SW=PORTRAIT?430:1600,SH=PORTRAIT?860:900,s=Math.min(W0/SW,H0/SH);
-  $('#stage').style.transform=`translate(${(W0-SW*s)/2}px,${(H0-SH*s)/2}px) scale(${s})`}
+function fit(){const w=$('#wrap'),vv=window.visualViewport,typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+  let W0=w.clientWidth||innerWidth,H0=w.clientHeight||innerHeight;
+  if(vv&&Math.abs(vv.scale-1)<.02)H0=Math.min(H0,vv.height);   // toolbar or keyboard
+  if(W0<50||H0<50)return;
+  const phoneFlat=W0>H0&&H0<480&&matchMedia('(pointer:coarse)').matches;   // a phone on its side
+  const port=W0<760||H0>W0*1.1||phoneFlat,was=[PORTRAIT,SW,SH].join();
+  document.body.classList.toggle('rotate',port&&W0>H0&&H0<500&&!typing);
+  if(!port){SW=1600;SH=900}
+  else if(!PORTRAIT||!typing){const a=H0/W0;   // opening the keyboard must not reshape the table
+    SW=Math.round(Math.max(430,Math.min(640,860/a)));SH=Math.round(Math.max(860,Math.min(1000,430*a)))}
+  PORTRAIT=port;
+  const s=Math.min(W0/SW,H0/SH),x=(W0-SW*s)/2,y=(H0-SH*s)/2,st=$('#stage').style;
+  st.setProperty('--sw',SW+'px');st.setProperty('--sh',SH+'px');st.setProperty('--ox',x/s+'px');st.setProperty('--oy',y/s+'px');
+  st.transform=`translate(${x}px,${y}px) scale(${s})`;
+  if(was!==[PORTRAIT,SW,SH].join()){if(PORTRAIT)sizePhone();applyOrientation();fitModal()}}
 function applyOrientation(){document.body.classList.toggle('portrait',PORTRAIT);
   const cv=$('#wheel'),res=PORTRAIT?560:1080;if(cv.width!==res){cv.width=cv.height=res}WK=res/SZ;
   for(const k in chipEls){chipEls[k].remove();delete chipEls[k]}document.querySelectorAll('#chips .payf').forEach(e=>e.remove());
@@ -2722,13 +2742,16 @@ function applyOrientation(){document.body.classList.toggle('portrait',PORTRAIT);
 function setMode(m){settings.mode=m==='strat'?'strat':'fun';saveSettings();document.body.classList.toggle('fun',settings.mode==='fun');
   if(settings.mode==='fun'&&auto)stopAuto('Fun mode is on',true);renderAll()}
 const stratOn=()=>settings.mode==='strat';
+/* Leaving keeps an unfinished session on this device. */
+function goHome(){try{if(S)saveCurrent()}catch(e){}location.href='https://saltine.wtf/'}
 function showMenu(){const b=S&&phase==='betting';
   openModal(`<h2>Menu</h2><div class="menu">
     <button class="btn" id="mnAdd" ${b?'':'disabled'}>+ Chips</button><button class="btn" id="mnStats" ${S?'':'disabled'}>Session stats</button><button class="btn" id="mnHist" ${S?'':'disabled'}>Bet history</button>
     <button class="btn strat" id="mnPat">My strategies</button><button class="btn strat" id="mnAuto" ${S&&phase!=='idle'&&!grp.on?'':'disabled'}>${auto?'Stop auto-play':'Auto-play'}</button>
     <button class="btn strat" id="mnToLab" ${S&&(tableTotal()||sum(roundBets)||lastBets)?'':'disabled'}>Table → Lab</button><button class="btn" id="mnMp">${fb.on?'Play online':'Play with friends'}</button>${fb.on&&mp.on?'<button class="btn" id="mnTS">Table stats</button><button class="btn" id="mnChat">Table chat</button>':''}<button class="btn strat" id="mnLab">Strategy Lab</button><button class="btn" id="mnLife">Lifetime</button>
     <button class="btn" id="mnMode">${settings.mode==='fun'?'Turn on Strat mode':'Switch to Fun mode'}</button><button class="btn" id="mnSet">Settings</button><button class="btn red" id="mnWalk" ${S?'':'disabled'}>${grp.on?'Everyone walks away':'Walk away'}</button></div>
-    <div class="mrow"><button class="btn gold" id="mnX">Back to the table</button></div>`);
+    <div class="mrow"><button class="btn" id="mnHome">Back to Saltine</button><button class="btn gold" id="mnX">Back to the table</button></div>`);
+  $('#mnHome').onclick=goHome;
   $('#mnMode').onclick=()=>{setMode(settings.mode==='fun'?'strat':'fun');showMenu()};$('#mnX').onclick=closeModal;$('#mnAdd').onclick=showAddChips;$('#mnStats').onclick=showStatsModal;$('#mnHist').onclick=()=>showHistory();$('#mnPat').onclick=showPatterns;$('#mnAuto').onclick=()=>{if(auto){closeModal();stopAuto('Stopped by you')}else showAuto()};
   $('#mnLab').onclick=()=>showLab(!S);$('#mnMp').onclick=()=>showMp();if($('#mnTS'))$('#mnTS').onclick=showTableStats;if($('#mnChat'))$('#mnChat').onclick=showChat;$('#mnToLab').onclick=quickLab;$('#mnLife').onclick=()=>showLifetime(!S);$('#mnSet').onclick=showSettings;$('#mnWalk').onclick=()=>{closeModal();walkAway()}}
 /* Bet history: what you put down, what the table paid back, and the real result of each spin.
@@ -2764,7 +2787,11 @@ function showStatsModal(){if(!S)return;if(grp.on)return gShowPlayer(grp.cur);ren
    itself as visible), which would freeze the dealer and, for a host, the whole online table. When frames stop,
    this slower tick keeps the round moving. */
 setInterval(()=>{if(performance.now()-lastFrameAt<400)return;const t=performance.now();wheelAng=rotorAt(t);updateBall(t);updateStatus(t)},250);
-addEventListener('resize',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+/* Safari can settle its toolbars after the page has loaded without a resize event, so watch the area itself. */
+['resize','orientationchange','pageshow'].forEach(e=>addEventListener(e,fit));if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+new ResizeObserver(fit).observe($('#wrap'));addEventListener('focusout',()=>setTimeout(()=>{scrollTo(0,0);fit()},250));
+/* iPhones zoom in on small text boxes and stay zoomed, which pushes the table off center. */
+if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('meta[name=viewport]').content+=',maximum-scale=1';
 setInterval(()=>{if(S&&phase==='betting')renderStats()},30000);
 setInterval(()=>{if(mp.on)mpPresence(true)},15000);   // heartbeat: a missed presence write is repaired within 15 s
 
