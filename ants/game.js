@@ -90,8 +90,8 @@ function labels() {if (G.kind === 'road') return roadLabels(); $('men').classLis
 
 /* ---------- the clock ---------- */
 let last = now(), bank = 0, clock = 0, laggy = 0;
-function frame(t) {requestAnimationFrame(frame); let dt = Math.min(.1, Math.max(0, (t - last) / 1000)); last = t; if (document.hidden) return; laggy = dt > .03 ? laggy + 1 : Math.max(0, laggy - .5); if (laggy > 40) {laggy = 0; look.slower()}
-  if (mode !== 'pause') clock += dt; if (mode === 'play') {if (keys) G.move(G.x + keys * 13 * dt); bank += dt; while (bank >= SPEC.step && !G.over) {G.step(); V.tick(); bank -= SPEC.step} if (G.over) bank = 0}
+function frame(t) {requestAnimationFrame(frame); const real = Math.max(0, (t - last) / 1000); let dt = Math.min(.1, real); last = t; if (document.hidden) return; laggy = dt > .03 ? laggy + 1 : Math.max(0, laggy - .5); if (laggy > 40) {laggy = 0; look.slower()}
+  if (mode !== 'pause') clock += dt; if (mode === 'play') {if (keys) G.move(G.x + keys * 13 * dt); bank += V.on ? Math.min(14, real) : dt; /* a slow window doesn't get slower ants in versus */ while (bank >= SPEC.step && !G.over) {G.step(); V.tick(); bank -= SPEC.step} if (G.over) bank = 0}
   look.draw(G, mode === 'pause' ? 0 : dt, clock, calm, bank); if (mode !== 'menu' || V.playing) labels()}
 ready(at); menu(); requestAnimationFrame(frame); {const c = new URLSearchParams(location.search).get('vs'); if (/^[A-Z0-9]{5}$/i.test(c || '')) V.arrive(c.toUpperCase())}
 if (location.hostname === 'localhost') window.AB = {get G() {return G}, get mode() {return mode}, play, ready, look, save, level, V};
