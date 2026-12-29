@@ -8,7 +8,7 @@ Free browser games. Every folder is one page, and its name is its address: `roul
 | `roulette/` | American Roulette |
 | `shoot/` | Can You Even Shoot? Exported from Godot, computers only |
 | `pachinko/` | Ragdoll Pachinko, solo and two-player |
-| `soup/` | Soup or Bust. Not linked from the front page yet |
+| `soup/` | Soup or Bust, solo and three-round challenges |
 | `report/` | The bug report form every game shares |
 | `trophies.js` | Trophies for the whole site |
 | `404.html` | The page for a wrong address |

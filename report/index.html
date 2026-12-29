@@ -27,7 +27,7 @@ details{margin-top:20px;font-size:15px;color:#7a5532}summary{cursor:pointer;widt
    New game: add one line here. Reports go to "reports" in Firebase, where the rules let anyone add one and nobody read them. */
 const GAMES={pachinko:'Ragdoll Pachinko',shoot:'Can You Even Shoot?',roulette:'American Roulette',soup:'Soup or Bust',site:'The Saltine site'};
 const DB=window.REPORT_DB||'https://eastlin-roulette-default-rtdb.firebaseio.com/reports/';
-const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),from=GAMES[q.get('g')]?q.get('g'):'';if(from!=='soup')delete GAMES.soup; /* not on the front page yet */
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),from=GAMES[q.get('g')]?q.get('g'):'';
 if(!from)$('g').add(new Option('Pick one',''));for(const k in GAMES)$('g').add(new Option(GAMES[k],k));$('g').value=from;
 const info=[['Game build',q.get('v')],['In the game',q.get('x')],['Browser',navigator.userAgent],['Window',`${innerWidth} x ${innerHeight} at ${devicePixelRatio}x, screen ${screen.width} x ${screen.height}`]].filter(r=>r[1]).map(r=>r[0]+': '+r[1].slice(0,400)).join('\n').slice(0,1400);
 $('i').textContent=info;
