@@ -1,0 +1,18 @@
+/* Trophies for the whole site. Games award them with SaltineTrophies.add(id); the front page shows them on a shelf.
+   Saved on this device only, in localStorage "saltine.trophies": a list of shelf slots, each a trophy id or null. */
+const SaltineTrophies=(()=>{
+  const base=(k,body)=>`<path d="M22 84h36v8H22z" fill="#5b3305"/><path d="M18 90h44v8H18z" fill="#7a4a12"/><rect x="29" y="86" width="22" height="5" fill="${k}"/>`+body,G='#ffc21a',D='#c98a1b';
+  const LIST={
+    duck:['Champion Duck','For services to getting in the way.',5000,base(G,`<ellipse cx="42" cy="68" rx="25" ry="15" fill="${G}"/><circle cx="28" cy="46" r="14" fill="${G}"/><path d="M6 46l12-5v10z" fill="#ff8a1f"/><circle cx="25" cy="42" r="3" fill="#2b1608"/><path d="M46 62q14-8 20 2-8 8-20 4z" fill="${D}"/>`)],
+    ladle:['The Golden Ladle','Awarded for soup.',12000,base('#d7263d',`<path d="M40 84V26q0-14 14-14" stroke="${G}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M18 58h44q0 24-22 24T18 58z" fill="${G}"/><ellipse cx="40" cy="58" rx="22" ry="6" fill="#ff6a3d"/>`)],
+    burn:['First Degree Burn','He was cooked. Medically.',25000,base('#ff6a3d',`<path d="M40 84C14 84 14 58 28 44q0 10 8 10-4-24 10-38 0 18 12 28 14 34-18 40z" fill="#ff6a3d"/><path d="M40 84c-13 0-13-13-4-22 2 6 6 4 6-4 12 8 12 26-2 26z" fill="${G}"/>`)],
+    tv:['Best Supporting TV','It carried the show.',40000,base('#39a0ff',`<rect x="10" y="36" width="60" height="46" rx="7" fill="${G}"/><rect x="16" y="42" width="48" height="33" rx="3" fill="#241046"/><path d="M30 36L20 20M50 36l10-16" stroke="${G}" stroke-width="4" stroke-linecap="round"/><path d="M33 50l16 8-16 9z" fill="#fff"/>`)],
+    gold:['Solid Gold Cracker','Do not eat.',75000,base(G,`<rect x="12" y="24" width="56" height="58" rx="9" fill="${G}" stroke="${D}" stroke-width="4"/><circle cx="31" cy="48" r="4" fill="#5b3305"/><circle cx="49" cy="48" r="4" fill="#5b3305"/><path d="M30 62q10 9 20 0" stroke="#5b3305" stroke-width="4" fill="none"/>`)],
+    boulder:['The Boulder','It feels bad about it.',110000,base('#8b9aa3',`<circle cx="40" cy="50" r="33" fill="#8b7a66"/><path d="M16 40l14 6 8-12 12 9 14-6M22 66l12-9 9 12 15-10" stroke="#5f5142" stroke-width="4" fill="none"/><path d="M30 50h4m12 0h4M34 62q6-6 12 0" stroke="#2b1608" stroke-width="4" stroke-linecap="round" fill="none"/>`)],
+    machine:['This Machine','You already have it.',180000,base('#ff5fa8',`<rect x="14" y="10" width="52" height="74" rx="7" fill="#d7263d"/><circle cx="40" cy="40" r="22" fill="#5a1a86" stroke="${G}" stroke-width="3"/><rect x="28" y="32" width="24" height="16" fill="#39a0ff"/><rect x="24" y="70" width="32" height="6" rx="3" fill="${G}"/>`)],
+    crown:['King of Crumbs','There is nothing after this one.',400000,base('#b765ff',`<path d="M10 78L6 34l18 16 16-32 16 32 18-16-4 44z" fill="${G}" stroke="${D}" stroke-width="3"/><circle cx="40" cy="62" r="7" fill="#d7263d"/><circle cx="21" cy="64" r="4" fill="#39a0ff"/><circle cx="59" cy="64" r="4" fill="#2fd36b"/>`)]};
+  const KEY='saltine.trophies',SLOTS=12;
+  const load=()=>{let a=[];try{a=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}const seen=new Set;a=(Array.isArray(a)?a:[]).slice(0,SLOTS).map(x=>Object.hasOwn(LIST,x)&&!seen.has(x)?(seen.add(x),x):null);while(a.length<SLOTS)a.push(null);return a};
+  const store=a=>{try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}};
+  return{LIST,SLOTS,load,store,has:id=>load().includes(id),add(id){const a=load();if(a.includes(id)||!LIST[id])return;a[a.indexOf(null)]=id;store(a)},svg:id=>`<svg viewBox="0 0 80 100" aria-hidden="true">${LIST[id][3]}</svg>`}
+})();
