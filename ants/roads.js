@@ -54,6 +54,10 @@ class Road{
   get front(){return this.near}
 }
 const L_shape=(L,t)=>L.shape[Math.min(L.shape.length-1,Math.floor(t*2))]||1;
-A.Road=Road;A.ROAD=ROAD;A.isRoad=n=>n>3&&n%3===1;A.start=n=>new(A.isRoad(n)?Road:A.Game)(A.level(n));
+A.Road=Road;A.ROAD=ROAD;
+/* Which levels are roads: random, but at least one in any three in a row and never more than two together. The first few are fixed so each kind gets taught.
+   The order is the same for everyone, and past 100 it follows the difficulty, which repeats levels 56 to 100. Changing SEED means tuning levels.js again. */
+const SEED=10,ROADS=(()=>{const R=A.rng(SEED),L=[0,0,0,0,1,0,0,1,0];for(let n=9;n<=100;n++){const a=L[n-1],b=L[n-2];L.push(!a&&!b?1:a&&b?0:R()<.4?1:0)}return L})();
+A.isRoad=n=>!!ROADS[n>100?56+(n-101)%45:n];A.start=n=>new(A.isRoad(n)?Road:A.Game)(A.level(n));
 if(typeof module!=='undefined')module.exports=A;
 })(this);
