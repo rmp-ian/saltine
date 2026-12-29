@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Soup or Bust | Saltine</title><meta name="robots" content="noindex">
+<meta name="description" content="Bounce a cracker down the stairs and into the soup. The ketchup is right behind him.">
+<meta property="og:title" content="Soup or Bust"><meta property="og:description" content="Bounce a cracker down the stairs and into the soup. The ketchup is right behind him."><meta property="og:type" content="website"><meta property="og:url" content="https://saltine.wtf/soup/"><meta property="og:image" content="https://saltine.wtf/soup/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#8fd6ee"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Outfit:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#8fd6ee;color:#3a1c0c;font:17px/1.45 Outfit,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,#score,#pop{font-family:Chango,"Arial Black",sans-serif;font-weight:400;line-height:1}button,input{font:inherit;color:inherit}:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 14px 0}#hud>*{max-width:560px;margin-inline:auto}
+nav{display:flex;gap:8px;align-items:center}nav a,nav button{pointer-events:auto;border:0;background:#fffaf0;color:#3a1c0c;text-decoration:none;font-weight:600;padding:9px 14px;border-radius:12px;cursor:pointer;min-height:44px;display:flex;align-items:center}nav a{margin-right:auto}nav [hidden]{display:none}
+#score{text-align:center;font-size:clamp(40px,11vw,60px);color:#fffaf0;text-shadow:0 4px 0 #3a1c0c;margin-top:14px;visibility:hidden}
+#way{position:relative;height:16px;border-radius:9px;background:#fffaf0;border:3px solid #3a1c0c;margin-top:12px;visibility:hidden}#red{position:absolute;inset:0 auto 0 0;background:#d7263d;border-radius:5px 0 0 5px;width:0}#me{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;background:#ffe2a3;border:3px solid #3a1c0c;border-radius:6px}
+.run #score,.run #way{visibility:visible}
+#pop{position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;font-size:clamp(34px,10vw,58px);opacity:0;text-shadow:0 4px 0 #3a1c0c}#pop.go{animation:pop .6s ease-out}@keyframes pop{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.1)}60%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-24px)}}
+#tip{position:fixed;left:16px;right:16px;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;font-weight:600;font-size:20px;color:#fffaf0;text-shadow:0 2px 0 #3a1c0c,0 0 12px #3a1c0c;pointer-events:none}
+.card{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100% - 28px));max-height:calc(100% - 90px);overflow:auto;background:#fffaf0;border-radius:22px;padding:22px 22px 20px;box-shadow:0 8px 0 #3a1c0c33}.card[hidden]{display:none}
+.card h1{font-size:clamp(36px,10vw,50px);color:#d7263d}.card h2{font-size:30px;color:#d7263d}.card p,.card ul{margin-top:10px}.card ul{padding-left:20px}
+.row{display:flex;gap:10px;margin-top:16px}.row button{flex:1}.b{border:0;border-radius:14px;min-height:52px;padding:10px 16px;font-weight:600;font-size:18px;background:#ffe2a3;cursor:pointer}.b.y{background:#d7263d;color:#fff}.b:disabled{opacity:.6}
+.big{font:400 40px/1 Chango,"Arial Black",sans-serif;margin-top:12px}.fine{font-size:14px;color:#7a5532}.bad{color:#b3182c;font-weight:600}
+input{width:100%;border:3px solid #3a1c0c;border-radius:12px;padding:10px 12px;background:#fff;margin-top:6px;user-select:text;-webkit-user-select:text}label{display:block;margin-top:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:12px}td,th{padding:8px 4px;text-align:right;border-top:2px solid #f0dcb4;font-variant-numeric:tabular-nums}th{font-size:14px;border:0;color:#7a5532}td:first-child,th:first-child{text-align:left;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}tr.me td{font-weight:600;background:#ffe9bd}
+@media(min-aspect-ratio:1/1){#hud>*{max-width:none}#score{text-align:left;font-size:48px}#way{width:300px;margin-left:0}.card{left:auto;right:24px;bottom:24px;transform:none}}
+@media(prefers-reduced-motion:reduce){#pop.go{animation-duration:.9s}}
+</style></head><body>
+<canvas id="c" aria-label="A staircase made of food. Pull down and let go to launch, then tap each time he lands."></canvas>
+<div id="hud"><nav><a href="/">Saltine</a><button id="bF" type="button">Challenge</button><button id="bS" type="button" aria-pressed="true">Sound on</button></nav><div id="score" aria-hidden="true">0</div><div id="way" aria-hidden="true"><div id="red"></div><div id="me"></div></div></div>
+<div id="pop" aria-hidden="true"></div><p id="tip" role="status"></p>
+<section class="card" id="card" aria-live="polite"></section>
+<script src="run.js?v=1"></script><script type="module" src="game.js?v=1"></script></body></html>
