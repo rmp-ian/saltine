@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ragdoll Pachinko | Saltine</title><meta name="description" content="A pachinko machine that launches tiny cracker ragdolls. Free balls, no money, no real prizes."><meta name="robots" content="noindex">
-<meta property="og:title" content="Ragdoll Pachinko"><meta property="og:description" content="A pachinko machine that launches tiny cracker ragdolls."><meta property="og:type" content="website"><meta property="og:url" content="https://saltine.wtf/pachinko/">
+<title>Ragdoll Pachinko | Saltine</title><meta name="description" content="A pachinko machine that launches tiny cracker ragdolls. Free balls, no money, no real prizes.">
+<meta property="og:title" content="Ragdoll Pachinko"><meta property="og:description" content="A pachinko machine that launches tiny cracker ragdolls."><meta property="og:type" content="website"><meta property="og:image" content="https://saltine.wtf/pachinko/og.png"><meta name="twitter:card" content="summary_large_image"><meta property="og:url" content="https://saltine.wtf/pachinko/">
 <meta name="theme-color" content="#2a0845"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Outfit:wght@400;600&display=swap">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}body{background:#2a0845;color:#fff6e0;font:17px/1.45 Outfit,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -9,13 +9,14 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0}:f
 nav{display:flex;gap:4px;padding:6px 10px;align-items:center;flex:none}nav a,nav button{background:none;color:#fff6e0;text-decoration:none;font-weight:600;font-size:15px;padding:9px 10px;border-radius:9px;min-height:42px;white-space:nowrap}nav a:hover,nav button:hover{background:#4a1a6e}nav i{flex:1}
 main{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);justify-items:center}
 #f{display:block;touch-action:none;cursor:crosshair}
-#deck{width:min(100%,600px);padding:6px 12px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:4px 14px;align-items:center}
+#deck{width:min(100%,600px);padding:6px 12px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;grid-auto-rows:auto;gap:4px 14px;align-content:start;align-items:center}
 #cnt{line-height:1}#count{font:400 clamp(28px,8vw,46px)/1 Chango,"Arial Black",sans-serif;color:#ffd23f;font-variant-numeric:tabular-nums}#cnt small{font-size:14px;color:#e5c9f5}
 #state{grid-column:1/-1;min-height:25px;font-weight:600;color:#fff;font-size:16px}
 #heat{position:relative;height:42px;border-radius:12px;background:#17042a;overflow:hidden}#heat i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#ffd23f,#ff8a1f 55%,#ff2f4d)}#heat.rest i{background:#39a0ff}#heat b{position:absolute;inset:0;display:grid;place-items:center;font:400 17px/1 Chango,"Arial Black",sans-serif;color:#fff;text-shadow:0 2px 0 #2b0a14,0 0 6px #2b0a14;white-space:nowrap}#heat.fire b{font-size:21px}
-#pad{position:relative;grid-column:1/-1;width:100%;height:100%;min-height:96px;touch-action:none;cursor:pointer}#tray{position:absolute;inset:0;width:100%;height:100%;border-radius:16px}#pad span{position:absolute;left:0;right:0;top:10px;text-align:center;font-weight:600;color:#fff;text-shadow:0 1px 3px #17042a,0 0 8px #17042a;pointer-events:none}
+#pad{position:relative;grid-column:1/-1;width:100%;height:max(96px,calc(100dvh - var(--used,560px)));touch-action:none;cursor:pointer}#tray{position:absolute;inset:0;width:100%;height:100%;border-radius:16px}#pad span{position:absolute;left:0;right:0;top:10px;text-align:center;font-weight:600;color:#fff;text-shadow:0 1px 3px #17042a,0 0 8px #17042a;pointer-events:none}
+#mate{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;font-weight:600;font-size:16px;background:#3b1160;border-left:6px solid #17c9c4;border-radius:8px;padding:5px 12px}#mate b{color:#ffd23f}#mate div{height:9px;border-radius:5px;background:#17042a;overflow:hidden}#mate i{display:block;height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#ffd23f,#ff2f4d)}
 #refill{grid-column:1/-1;background:#ff3f6e;color:#fff;font-weight:600;font-size:19px;border-radius:12px;min-height:52px}
-@media(min-width:900px) and (min-height:520px){main{grid-template-rows:minmax(0,1fr);grid-template-columns:auto 350px;justify-content:center;align-items:center;gap:26px}#deck{padding:0;grid-template-rows:auto auto 170px}#state{min-height:50px;align-self:end}}
+@media(min-width:900px) and (min-height:520px){main{grid-template-rows:minmax(0,1fr);grid-template-columns:auto 350px;justify-content:center;align-items:center;gap:26px}#deck{padding:0;grid-template-rows:auto auto auto 170px}#state{min-height:50px;align-self:end}}
 @media(max-height:560px) and (orientation:landscape){main{grid-template-rows:minmax(0,1fr);grid-template-columns:auto minmax(240px,340px);justify-content:center}}
 dialog{margin:auto;border:0;border-radius:20px;background:#fffaf0;color:#3a1c0c;width:min(640px,95vw);max-height:90dvh;padding:0;overflow:auto;user-select:text}dialog::backdrop{background:#1a0330d9}dialog>div{padding:clamp(18px,4vw,30px)}
 h1,h2{font-family:Chango,"Arial Black",sans-serif;font-weight:400;line-height:1.08}h1{font-size:clamp(28px,7.4vw,44px);color:#d7263d}h2{font-size:21px;margin:22px 0 8px}dialog p{margin-top:10px}dialog li{margin:6px 0}dialog ul{padding-left:20px;margin-top:8px}
@@ -26,11 +27,15 @@ h1,h2{font-family:Chango,"Arial Black",sans-serif;font-weight:400;line-height:1.
 .mix{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 14px;align-items:center;margin-top:16px}.mix input{width:100%;height:30px;accent-color:#d7263d}.mix button{background:#ffe9bd;border-radius:9px;padding:6px 12px;min-height:40px;font-weight:600}
 label.c{display:flex;gap:10px;align-items:center;margin-top:10px}input[type=checkbox]{width:22px;height:22px;accent-color:#d7263d;flex:none}
 @media(max-width:480px){nav{padding:4px;gap:0}nav a,nav button{padding:9px 7px;font-size:14px}}
+.tab{border:2px solid #e0b978;border-radius:14px;padding:14px 16px;margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}.tab h2{margin:0}.tab p{margin:0;grid-column:1;color:#5b3a1c}.tab button{grid-column:2;grid-row:1/3;background:#d7263d;color:#fff;font-weight:600;border-radius:10px;padding:10px 18px;min-height:46px}.tab button:disabled{background:#e5c98f;color:#6b4a24;cursor:default}.tab.on{border-color:#0b7476;background:#e6f4f1}
+.name{width:100%;font-size:18px;border:2px solid #b98a4a;border-radius:10px;padding:10px 12px;background:#fff;margin-top:6px;user-select:text}.linkrow{display:flex;gap:8px;margin-top:8px}.linkrow button{flex:none;background:#3a1c0c;color:#fff;font-weight:600;border-radius:10px;padding:0 16px}.linkrow input{margin:0;font-size:15px;min-width:0}.bad{color:#a5162c;font-weight:600}.stars{display:block;height:12px;border-radius:6px;background:#ffe9bd;overflow:hidden;margin-top:8px}.stars i{display:block;height:100%;background:#ffb01f}
+@media(max-width:480px){.tab{grid-template-columns:minmax(0,1fr)}.tab button{grid-column:1;grid-row:auto;margin-top:6px}}
 </style></head><body>
-<nav><a href="/">Back to Saltine</a><i></i><button id="bHow">How to play</button><button id="bStore">Store</button><button id="bSnd">Sound</button></nav>
+<nav><a href="/">Back to Saltine</a><i></i><button id="bDuo">Tables</button><button id="bHow">Help</button><button id="bStore">Store</button><button id="bSnd">Sound</button></nav>
 <main><canvas id="f" aria-label="Pachinko board. Point to aim, hold or tap to fire."></canvas>
 <section id="deck"><p id="state" role="status"></p><div id="cnt"><div id="count">0</div><small>balls</small></div>
 <div id="heat"><i></i><b></b></div>
+<div id="mate" hidden><span></span><div><i></i></div></div>
 <button id="refill" hidden>Take 250 more free balls</button>
 <div id="pad"><canvas id="tray" aria-hidden="true"></canvas><span id="hint"></span></div></section></main>
 
@@ -41,8 +46,12 @@ label.c{display:flex;gap:10px;align-items:center;margin-top:10px}input[type=chec
 <h2>Heat</h2><p>Firing fast fills the meter. Fill it and every payout is worth x2, and you fire faster. Keep it up for x3, then x5, then <b>ON FIRE</b>: ten seconds at x10. Then it has to cool down. If you slow down too much on the way up, you lose the streak.</p>
 <h2>The screen</h2><p>The machine decides the moment a ball drops in. The show only reveals it. Three soups is a small win. Two matching numbers is a <b>reach</b>, and three is a jackpot. The color tells you how good your chances are (even better in Rush):</p><div class="key" id="key"></div>
 <h2>Jackpot</h2><p>The big gate on the right opens 4 or 10 times and slides side to side, so follow it. A bit over half of first jackpots lead to <b>Rush</b>: 16 fast spins on the right side with much better odds. Win again and Rush starts over.</p>
+<h2>Scenes</h2><p>Every 10th spin is a guaranteed scene, and the screen counts down to it. One in three of those pays 80 balls. Any other spin can turn into a scene too, and those are the ones that can win a jackpot.</p>
+<h2>Trouble</h2><p>Two-player tables have trouble, and so does a solo table you can unlock. <b>Thief gates</b> have teeth, and eat your ball plus a few from your tray. <b>Bosses</b> take over the screen and steal from everyone until you beat them. Every ball that lands in a cup, gate or bowl hurts them. Win and you get it all back plus a bonus. <b>Goals</b> pop up with a timer. None of it can take your last 60 balls.</p>
+<h2>Playing together</h2><p>You each keep your own tray and your own heat. Soup, scenes and boss wins pay you both in full. If you're both hot at the same time, everything doubles for both of you. Goals earn a star and bosses earn three. Stars unlock tables and balls.</p>
 <h2>The odds</h2><p id="odds"></p><h2>Settings</h2><label class="c"><input type="checkbox" id="easy"> Easy heat: holding fills the meter by itself, no tapping</label><p id="life" class="fine" style="margin-top:18px"></p><p><button class="go" data-x>Back to the machine</button></p><p><a id="bug" target="_blank" rel="noopener" style="color:#a5162c;font-weight:600">Report a bug</a></p></div></dialog>
 
 <dialog id="dStore"><div><h1>The store</h1><p id="wallet" style="font-weight:600"></p><div class="tabs" id="tabs"></div><p id="tabnote"></p><div class="shelf" id="shelf"></div><button class="go" data-x>Back to the machine</button></div></dialog>
+<dialog id="dDuo"><div id="duo"></div></dialog>
 <dialog id="dSnd"><div><h1>Sound</h1><div class="mix" id="mix"></div><button class="go" data-x>Back to the machine</button></div></dialog>
-<script src="/trophies.js?v=2"></script><script src="machine.js?v=2"></script><script src="scenes.js?v=2"></script><script src="show.js?v=2"></script></body></html>
+<script src="/trophies.js?v=3"></script><script src="machine.js?v=3"></script><script src="scenes.js?v=3"></script><script src="duo.js?v=3"></script><script src="show.js?v=3"></script></body></html>
