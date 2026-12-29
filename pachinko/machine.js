@@ -24,15 +24,15 @@ function limit(a){a=(a/D+360)%360;if(a>=235||a<115)return R;if(a>215)return R2+(
 const pins=[],segs=[];
 const pin=(x,y)=>pins.push([x,y]),row=(x0,y0,x1,y1,n)=>{for(let i=0;i<n;i++)pin(x0+(x1-x0)*i/(n-1),y0+(y1-y0)*i/(n-1))};
 const BOX=[[300,136],[432,184],[446,200],[446,378],[428,394],[172,394],[154,378],[154,200],[168,184]];
-const RAILS=[[58,392,150,422],[176,431,212,443],[238,452,282,467]];
+const RAILS=[[40,386,150,422],[176,431,212,443],[238,452,282,467],[576,402,526,438]];
 function layout(){
   BOX.forEach((p,i)=>{const q=BOX[(i+1)%BOX.length];segs.push([...p,...q])});
   const s=318*D;segs.push([CX+R*Math.cos(s),CY+R*Math.sin(s),CX+(R-34)*Math.cos(s+.05),CY+(R-34)*Math.sin(s+.05)]);
   // top of the board, either side of the roof
   [[178,122],[212,106],[240,92],[204,138],[238,122],[112,186]].forEach(p=>pin(...p));
-  [[352,98],[378,112],[404,128],[364,130],[390,146],[418,160],[442,178]].forEach(p=>pin(...p));
+  [[352,92],[384,104],[416,120],[366,122],[402,136]].forEach(p=>pin(...p));
   // left lane, with room for the duck gate
-  for(let r=0;r<7;r++)for(let c=0;c<4;c++){const x=66+c*27+(r%2?13.5:0),y=222+r*27;if(x>140||Math.hypot(x-CX,y-CY)>R2-12||Math.abs(x-112)<24&&Math.abs(y-304)<16)continue;pin(x,y)}
+  for(let r=0;r<7;r++)for(let c=0;c<4;c++){const x=66+c*27+(r%2?13.5:0),y=222+r*27;if(x>140||Math.hypot(x-CX,y-CY)>R2-20||Math.abs(x-112)<24&&Math.abs(y-304)<16)continue;pin(x,y)}
   // the guide line that carries balls to the start pocket, with two leaks in it
   for(const g of RAILS)segs.push(g);
   pin(196,416);pin(232,424);
@@ -40,9 +40,9 @@ function layout(){
   // below the guide
   [[84,444],[112,462],[140,470],[170,478],[200,492],[232,500],[262,506],[100,500],[152,512],[182,526],[214,534],[246,540],[338,506],[366,498],[354,536],[386,528],[270,532],[330,540]].forEach(p=>pin(...p));
   // right lane: open, so strong shots get down to the big gate
-  [[470,226],[498,244],[526,262],[482,276],[512,296],[540,312],[474,326],[540,362],[470,376],[552,402]].forEach(p=>pin(...p));
-  row(552,428,524,446,3);row(436,424,414,446,3);
-  [[402,470],[520,480],[538,470],[500,512],[398,520]].forEach(p=>pin(...p));
+  [[470,226],[498,244],[526,262],[482,276],[512,296],[540,312],[474,326],[540,362],[478,376]].forEach(p=>pin(...p));
+  row(436,424,414,446,3);
+  [[402,470],[520,482],[500,512],[398,520]].forEach(p=>pin(...p));
 }
 layout();
 /* pockets: x, y is the middle of the mouth, w the width. `open` ones only catch while the door is open. */
