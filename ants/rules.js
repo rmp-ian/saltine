@@ -13,19 +13,19 @@ const SPEC={step:1/30,trail:34,yard:6,lane:1.7,edge:4.6,        /* sizes */
 const CRATES={
   cannon:{name:'Bigger cannon',secs:4,up:1,w:5},
   crowd:{name:'Reinforcements',secs:2.6,crowd:5,w:2},
-  jam:{name:'Sticky jam',secs:2.4,jam:7,w:2},
-  pepper:{name:'Pepper bomb',secs:4.2,pepper:.6,w:1.5},
-  jackpot:{name:'Party cannon',secs:13,up:4,big:1,w:4},
+  jam:{name:'Tar pit',secs:2.4,jam:7,w:2},
+  pepper:{name:'Air strike',secs:4.2,pepper:.6,w:1.5},
+  jackpot:{name:'Big guns',secs:13,up:4,big:1,w:4},
   gate:{name:'Better gate',secs:9,gate:2,big:1,w:3},
-  giant:{name:'The Big Cheese',secs:8,giant:16,big:1,w:2},
-  rush:{name:'Fast fuse',secs:5,up:2,fuse:9,big:1,w:3},     /* gone when the fuse runs out */
+  giant:{name:'Heavy armor',secs:8,giant:16,big:1,w:2},
+  rush:{name:'Short fuse',secs:5,up:2,fuse:9,big:1,w:3},     /* gone when the fuse runs out */
   nest:{name:'Raid the nest',secs:4,up:3,ants:14,big:1,w:3}};    /* opening it lets out a rush of ants */
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
 /* ---------- the level maker ---------- */
 /* HARD is how strong each level's ants are. simulate.js works these out by having pretend players try them. */
 let HARD=[1];
-function level(n,hard){const R=rng(n*7919+17),boss=n>=3&&n%5===0||n===3,long=Math.min(62,34+n*1.6),k=n>100?51+(n-101)%50:n;
+function level(n,hard){const R=rng(n*7919+17),boss=n>=3&&n%5===0||n===3,long=Math.min(62,34+n*1.6),k=n>100?56+(n-101)%45:n;
   const pick=(L)=>{let t=R()*L.reduce((a,c)=>a+CRATES[c].w,0);for(const c of L)if((t-=CRATES[c].w)<0)return c;return L[0]};
   const small=n<2?['cannon']:n<4?['cannon','crowd']:n<6?['cannon','crowd','jam']:['cannon','crowd','jam','pepper'],big=n<2?[]:n<4?['jackpot']:n<6?['jackpot','rush']:n<8?['jackpot','rush','gate']:n<10?['jackpot','rush','gate','nest']:['jackpot','rush','gate','nest','giant'];
   const flip=R()<.5&&n>2,sides=[[],[]];for(let i=0;i<14;i++){sides[flip?1:0].push(pick(small));if(big.length){let c;do c=pick(big);while(big.length>1&&i&&c===sides[flip?0:1][i-1]);sides[flip?0:1].push(n>12&&R()<.18?pick(small):c)}}
