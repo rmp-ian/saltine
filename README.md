@@ -9,7 +9,7 @@ Free browser games. Every folder is one page, and its name is its address: `roul
 | `shoot/` | Can You Even Shoot? Exported from Godot, computers only |
 | `pachinko/` | Ragdoll Pachinko, solo and two-player |
 | `ants/` | Ants! Uses the 3D library in `soup/` |
-| `freezer/` | Freezer Burn. Uses the 3D library in `soup/`. Not on the front page yet |
+| `freezer/` | Freezer Burn. Uses the 3D library in `soup/`. |
 | `soup/` | Soup or Bust, solo and three-round challenges |
 | `report/` | The bug report form every game shares |
 | `trophies.js` | Trophies for the whole site |
