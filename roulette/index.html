@@ -1586,7 +1586,8 @@ function showBuyIn(){
     <label class="l">Dealer spins the ball after (bets stay open while it circles)</label>${segHtml('mTimer',[[10,'10s'],[15,'15s'],[25,'25s'],[40,'40s'],[0,'I spin']],timer)}
     <div class="strat"><label class="l">Session strategy tag (optional)</label><input class="tx" id="mTag" list="tagList" placeholder="e.g. Martingale on red, James Bond, just playing"><datalist id="tagList">${knownTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
     <div class="mrow"><button class="btn gold" id="mGo">Buy in · ${money(buy)}</button></div>
-    <div class="note">Lifetime: ${L.length} session${L.length===1?'':'s'} · net <b class="${cls(lnet)}">${smoney(lnet)}</b> &nbsp; <a href="#" id="mLife" style="color:#e8c46a">view history</a><span class="strat"> · <a href="#" id="mLab" style="color:#e8c46a">Strategy Lab</a></span></div>`,false,false);
+    <div class="note">Lifetime: ${L.length} session${L.length===1?'':'s'} · net <b class="${cls(lnet)}">${smoney(lnet)}</b> &nbsp; <a href="#" id="mLife" style="color:#e8c46a">view history</a><span class="strat"> · <a href="#" id="mLab" style="color:#e8c46a">Strategy Lab</a></span> · <a href="#" id="mBug" style="color:#e8c46a">Report a bug</a></div>`,false,false);
+  $('#mBug').onclick=e=>{e.preventDefault();reportBug()};
   const setBuy=v=>{buy=v;$('#mBuy').value=v;$('#mBuyV').textContent=money(v);$('#mGo').textContent='Buy in · '+money(v);
     document.querySelectorAll('#mBuyQ button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v))};
   $('#mBuy').oninput=e=>{$('#mBuyC').value='';setBuy(+e.target.value)};bindSeg('mBuyQ',v=>{$('#mBuyC').value='';setBuy(v)});
@@ -2743,6 +2744,10 @@ function setMode(m){settings.mode=m==='strat'?'strat':'fun';saveSettings();docum
   if(settings.mode==='fun'&&auto)stopAuto('Fun mode is on',true);renderAll()}
 const stratOn=()=>settings.mode==='strat';
 /* Leaving keeps an unfinished session on this device. */
+/* Opens the shared bug form in a new tab, so the table stays exactly as it is. */
+const oops=[];addEventListener('error',e=>{if(e.message)oops.push(e.message+' (line '+e.lineno+')')});addEventListener('unhandledrejection',e=>oops.push(String(e.reason&&e.reason.message||e.reason)));
+function reportBug(){const x=[settings.mode+' mode',mp.on?'online'+(mp.host?', hosting':''):grp.on?grp.players.length+' players on one device':'solo',S?'phase '+phase:'not seated',...oops.slice(-3).map(t=>'error: '+t.slice(0,90))].join(', ');
+  window.open('https://saltine.wtf/report/?'+new URLSearchParams({g:'roulette',v:document.lastModified,x}),'_blank','noopener')}
 function goHome(){try{if(S)saveCurrent()}catch(e){}location.href='https://saltine.wtf/'}
 function showMenu(){const b=S&&phase==='betting';
   openModal(`<h2>Menu</h2><div class="menu">
@@ -2750,8 +2755,8 @@ function showMenu(){const b=S&&phase==='betting';
     <button class="btn strat" id="mnPat">My strategies</button><button class="btn strat" id="mnAuto" ${S&&phase!=='idle'&&!grp.on?'':'disabled'}>${auto?'Stop auto-play':'Auto-play'}</button>
     <button class="btn strat" id="mnToLab" ${S&&(tableTotal()||sum(roundBets)||lastBets)?'':'disabled'}>Table → Lab</button><button class="btn" id="mnMp">${fb.on?'Play online':'Play with friends'}</button>${fb.on&&mp.on?'<button class="btn" id="mnTS">Table stats</button><button class="btn" id="mnChat">Table chat</button>':''}<button class="btn strat" id="mnLab">Strategy Lab</button><button class="btn" id="mnLife">Lifetime</button>
     <button class="btn" id="mnMode">${settings.mode==='fun'?'Turn on Strat mode':'Switch to Fun mode'}</button><button class="btn" id="mnSet">Settings</button><button class="btn red" id="mnWalk" ${S?'':'disabled'}>${grp.on?'Everyone walks away':'Walk away'}</button></div>
-    <div class="mrow"><button class="btn" id="mnHome">Back to Saltine</button><button class="btn gold" id="mnX">Back to the table</button></div>`);
-  $('#mnHome').onclick=goHome;
+    <div class="mrow"><button class="btn" id="mnBug">Report a bug</button><button class="btn" id="mnHome">Back to Saltine</button><button class="btn gold" id="mnX">Back to the table</button></div>`);
+  $('#mnHome').onclick=goHome;$('#mnBug').onclick=reportBug;
   $('#mnMode').onclick=()=>{setMode(settings.mode==='fun'?'strat':'fun');showMenu()};$('#mnX').onclick=closeModal;$('#mnAdd').onclick=showAddChips;$('#mnStats').onclick=showStatsModal;$('#mnHist').onclick=()=>showHistory();$('#mnPat').onclick=showPatterns;$('#mnAuto').onclick=()=>{if(auto){closeModal();stopAuto('Stopped by you')}else showAuto()};
   $('#mnLab').onclick=()=>showLab(!S);$('#mnMp').onclick=()=>showMp();if($('#mnTS'))$('#mnTS').onclick=showTableStats;if($('#mnChat'))$('#mnChat').onclick=showChat;$('#mnToLab').onclick=quickLab;$('#mnLife').onclick=()=>showLifetime(!S);$('#mnSet').onclick=showSettings;$('#mnWalk').onclick=()=>{closeModal();walkAway()}}
 /* Bet history: what you put down, what the table paid back, and the real result of each spin.
