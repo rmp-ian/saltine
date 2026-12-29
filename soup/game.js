@@ -1,6 +1,6 @@
 /* SOUP OR BUST: hands, sound, screens and challenges. Rules are in run.js, drawing is in look.js. */
-import {Look, CRUMBS} from './look.js?v=1';
-import {connect, newCode} from './friends.js?v=1';
+import {Look, CRUMBS} from './look.js?v=2';
+import {connect, newCode} from './friends.js?v=2';
 const {Run, SPEC, FOODS} = window.SOUP, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save = Object.assign({best: 0, runs: 0, soups: 0, mute: false, name: ''}, (() => {try {return JSON.parse(localStorage.getItem('soup.v1')) || {}} catch (e) {return {}}})());
 const keep = () => {try {localStorage.setItem('soup.v1', JSON.stringify(save))} catch (e) {}};

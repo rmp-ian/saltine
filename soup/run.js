@@ -13,7 +13,7 @@ const SPEC={steps:[23,29],g:15,r:.42,width:7,tee:5.5,
   perfect:.054,good:.17,late:.1,              /* seconds between your tap and the landing */
   boost:{perfect:{up:2.3,on:.96},good:{up:1.15,on:.42},none:{up:0,on:0},bad:{up:0,on:0}},
   minHop:1.5,maxHop:9.5,maxOn:7.7,
-  sauce:{wait:2.2,tight:1.1,vary:.16},        /* the ketchup: head start, then how long it takes compared with a perfect run (1.1 is 10% longer) */
+  sauce:{wait:2.2,tight:1.08,vary:.16},        /* the ketchup: head start, then how long it takes compared with a perfect run (1.1 is 10% longer) */
   bowl:6.5,crumbs:20,
   pts:{step:50,perfect:25,soup:1000,ring:[[.8,3000,'Dead center'],[2.2,1500,'Inner ring'],[4.2,700,'Outer ring'],[99,200,'Edge of the bowl']],crumb:20}};
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -68,13 +68,14 @@ class Run{
       if(this.z>=this.map.end){if(this.z>b.z+b.r-SPEC.r){this.z=b.z+b.r-SPEC.r;this.vz*=-.3}const w=Math.sqrt(Math.max(0,b.r*b.r-(this.z-b.z)**2));if(Math.abs(this.x)>w&&w>1){this.x=Math.sign(this.x)*w;this.vx*=-.3}
         if(this.y-SPEC.r<=b.y){this.y=b.y;this.finish('soup');return}}
       else{const f=this.floor(this.x,this.z);if(this.z>=0)this.pass(this.index(this.z)-1);
-        if(f&&!this.sunk&&this.y-SPEC.r<=f.y&&this.vy<0){if(f.y-this.y>1.2){this.sunk=true}else{this.y=f.y+SPEC.r;const q=this.tapped==null?'none':this.judge(this.t-this.tapped);this.bounce(f.i,q,-this.vy)}}
+        if(f&&!this.sunk&&this.y-SPEC.r<=f.y&&this.vy<0){if(f.y-this.y>1.2){this.sunk=true}else{this.y=f.y+SPEC.r;if(this.sauce>=this.z){this.finish('sauce');return}const q=this.tapped==null?'none':this.judge(this.t-this.tapped);this.bounce(f.i,q,-this.vy)}}
         else if(!f&&this.z>=0){const i=this.index(this.z);if(this.y<this.map.steps[i].y)this.sunk=true;if(this.y<this.map.steps[i].y-5){this.finish('side');return}}}}
     else{const i=this.index(this.z);if(i<0||Math.abs(this.x)>SPEC.width/2+.15){this.air=true;this.tapped=null;this.vy=0;this.predict();return}
       const s=this.map.steps[i];if(this.y>s.y+SPEC.r+.02){this.air=true;this.vy=0;this.tapped=null;this.pass(i-1);this.predict();return}
       const g=FOODS[s.f].grip*h;this.vz=Math.max(0,this.vz-g);this.vx*=1-3*h;this.x+=this.vx*h;this.z+=this.vz*h;
       if(this.vz<=0){if(!this.rest)this.on({e:'stuck'});this.rest+=h}}
-    if(this.sauce>=this.z&&this.z>=0){this.finish(this.rest?'stuck':'sauce')}}
+    /* Ketchup only gets him when he touches it. If it runs past underneath him, he's fine until he lands. */
+    if(!this.air&&this.sauce>=this.z&&this.z>=0)this.finish(this.rest?'stuck':'sauce')}
 }
 const api={FOODS,SPEC,stairs,Run,rng};if(typeof module!=='undefined')module.exports=api;else root.SOUP=api;
 })(this);

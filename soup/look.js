@@ -20,17 +20,21 @@ function slab(len, thick, round, wide = W) {const r = Math.min(round, len / 2 - 
   const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 3.5, (p.getZ(i) - p.getY(i)) / 3.5); return g}
 
 /* ---------- the cracker ---------- */
-const face = mood => canvas(256, 256, (g, w) => {g.fillStyle = '#ffe2a3'; g.fillRect(0, 0, w, w); g.fillStyle = '#d9a75a'; for (const [x, y] of [[40, 40], [128, 32], [216, 40], [36, 128], [220, 128], [40, 216], [128, 226], [216, 216]]) {g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill()}
+const face = mood => canvas(256, 256, (g, w) => {const R = rng(4); g.fillStyle = '#fbeecb'; g.fillRect(0, 0, w, w);
+  /* baked patches, the grid of holes, and salt */
+  for (let i = 0; i < 26; i++) {g.fillStyle = i % 3 ? '#f3d9a066' : '#e9bf7a55'; g.beginPath(); g.ellipse(R() * w, R() * w, 8 + R() * 20, 6 + R() * 12, R() * 3, 0, 7); g.fill()}
+  for (const x of [34, 81, 128, 175, 222]) for (const y of [34, 81, 128, 175, 222]) {if (x > 50 && x < 206 && y > 60 && y < 206) continue; g.fillStyle = '#b98645'; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.fillStyle = '#fff8e2'; g.beginPath(); g.arc(x, y + 6, 4, 0, 3.14); g.fill()}
+  for (let i = 0; i < 34; i++) {g.save(); g.translate(R() * w, R() * w); g.rotate(R() * 3); g.fillStyle = '#ffffff'; g.fillRect(-3, -3, 6, 6); g.restore()}
   g.fillStyle = g.strokeStyle = '#2b1608'; g.lineCap = 'round'; g.lineWidth = 9;
   for (const x of [88, 168]) {if (mood === 'gone') {g.beginPath(); g.moveTo(x - 14, 90); g.lineTo(x + 14, 118); g.moveTo(x + 14, 90); g.lineTo(x - 14, 118); g.stroke()} else if (mood === 'glad') {g.beginPath(); g.arc(x, 112, 17, Math.PI, 0); g.stroke()} else if (mood === 'eek') {g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, 100, 27, 32, 0, 0, 7); g.fill(); g.lineWidth = 6; g.stroke(); g.lineWidth = 9; g.fillStyle = '#2b1608'; g.beginPath(); g.arc(x, 104, 8, 0, 7); g.fill()} else {g.beginPath(); g.ellipse(x, 104, 13, 18, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 5, 97, 5, 0, 7); g.fill(); g.fillStyle = '#2b1608'}}
   g.beginPath(); if (mood === 'eek') {g.fillStyle = '#7c1f1a'; g.ellipse(128, 172, 24, 28, 0, 0, 7); g.fill(); g.lineWidth = 6; g.stroke()} else if (mood === 'glad') {g.fillStyle = '#7c1f1a'; g.moveTo(90, 150); g.quadraticCurveTo(128, 210, 166, 150); g.closePath(); g.fill()} else if (mood === 'gone') {g.moveTo(98, 180); g.quadraticCurveTo(128, 156, 158, 180); g.stroke()} else {g.moveTo(98, 160); g.quadraticCurveTo(128, 184, 158, 160); g.stroke()}});
-function body(bites) {const s = new T.Shape(), a = .42, B = .24, N = 7; const pt = [];
-  const corner = [[-a, -a], [a, -a], [a, a], [-a, a]], gone = [2, 0, 3].slice(0, bites);
-  corner.forEach(([x, y], i) => {const [nx, ny] = corner[(i + 1) % 4], [px, py] = corner[(i + 3) % 4], dir = (qx, qy, l) => [x + Math.sign(qx - x) * l, y + Math.sign(qy - y) * l];
-    if (gone.includes(i)) {const p = dir(px, py, B), q = dir(nx, ny, B); for (let k = 0; k <= 6; k++) {const t = k / 6, ang0 = Math.atan2(p[1] - y, p[0] - x); let d = Math.atan2(q[1] - y, q[0] - x) - ang0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const w = B * (1 + .12 * Math.sin(t * Math.PI * 3)); pt.push([x + Math.cos(ang0 + d * t) * w, y + Math.sin(ang0 + d * t) * w])}}
-    else {pt.push(dir(px, py, .1)); pt.push([x * .96, y * .96]); pt.push(dir(nx, ny, .1))}});
+/* A square with the wavy, torn edge a saltine has, minus a bite at some corners. */
+function body(bites) {const a = .43, B = .27, N = 9, s = new T.Shape(), pt = [], C = [[-a, -a], [a, -a], [a, a], [-a, a]], gone = [2, 0, 3].slice(0, bites);
+  C.forEach(([x, y], i) => {const [nx, ny] = C[(i + 1) % 4], [px, py] = C[(i + 3) % 4], ux = Math.sign(nx - x), uy = Math.sign(ny - y), bit = gone.includes(i), next = gone.includes((i + 1) % 4);
+    if (bit) {const A = Math.atan2(Math.sign(py - y), Math.sign(px - x)); let d = Math.atan2(uy, ux) - A; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; for (let k = 0; k <= 12; k++) {const w = B * (1 + .1 * Math.abs(Math.sin(k / 12 * Math.PI * 3))); pt.push([x + Math.cos(A + d * k / 12) * w, y + Math.sin(A + d * k / 12) * w])}}
+    for (let k = 0; k < N * 4; k++) {const t = k / (N * 4) * 2 * a, out = .026 * Math.abs(Math.sin(k / 4 * Math.PI)); if ((bit && t < B) || (next && 2 * a - t < B)) continue; pt.push([x + ux * t + uy * out, y + uy * t - ux * out])}});
   pt.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
-  const g = new T.ExtrudeGeometry(s, {depth: .16, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2}); g.translate(0, 0, -.08); const p = g.attributes.position, u = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < p.count; i++) u.setXY(i, (n.getZ(i) < 0 ? -1 : 1) * p.getX(i) / .9 + .5, p.getY(i) / .9 + .5); return g}
+  const g = new T.ExtrudeGeometry(s, {depth: .075, bevelEnabled: true, bevelSize: .012, bevelThickness: .015, bevelSegments: 1}); g.translate(0, 0, -.0375); const p = g.attributes.position, u = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < p.count; i++) u.setXY(i, (n.getZ(i) < 0 ? -1 : 1) * p.getX(i) / .92 + .5, p.getY(i) / .92 + .5); return g}
 
 export class Look {
   constructor(el) {
@@ -41,7 +45,7 @@ export class Look {
     S.add(new T.HemisphereLight('#ffffff', '#c9a877', 1.7)); const sun = this.sun = new T.DirectionalLight('#fff3d6', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left: -14, right: 14, top: 18, bottom: -14, near: 1, far: 60}); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; S.add(sun, sun.target);
     /* the tablecloth, far below */
     const cloth = this.cloth = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshBasicMaterial({map: canvas(128, 128, (g) => {g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4aa8d088'; g.fillRect(0, 0, 64, 128); g.fillRect(0, 0, 128, 64)})})); cloth.material.map.repeat.set(100, 100); cloth.rotation.x = -Math.PI / 2; S.add(cloth);
-    this.stage = new T.Group; S.add(this.stage); this.makeGuy(); this.makeToaster(); this.makeMarks(); this.makeBits();
+    this.stage = new T.Group; S.add(this.stage); this.makeGuy(); this.makeBox(); this.makeMarks(); this.makeBits();
     this.sauceMat = mat('#fff', {roughness: .14, map: canvas(256, 256, (g, w) => {g.fillStyle = '#d3121f'; g.fillRect(0, 0, w, w); g.lineCap = 'round'; for (const [c, o, l] of [['#b30c18', 0, 13], ['#ee3a3c', 20, 6]]) {g.strokeStyle = c; g.lineWidth = l; for (let i = 0; i < 4; i++) {const y = 32 + i * 64 + o; g.beginPath(); for (let x = -8; x <= 264; x += 8) g.lineTo(x, y + Math.sin(x / 256 * 6.283 * (1 + i % 2) + i) * 13); g.stroke()}}})}); this.sauceBox = new T.BoxGeometry(1, 1, 1); this.sauceBox.translate(0, .5, .5); this.sauce = new T.Group; S.add(this.sauce);
     this.blobs = new T.InstancedMesh(new T.SphereGeometry(.5, 14, 10), this.sauceMat, 11); this.blobs.castShadow = true; this.blobs.frustumCulled = false; S.add(this.blobs);
     this.size(); addEventListener('resize', () => this.size())}
@@ -49,13 +53,20 @@ export class Look {
   /* If the phone can't keep up, draw fewer pixels. */
   slower() {if (this.dpr > 1) {this.dpr = Math.max(1, this.dpr - .5); this.size()} else if (this.R.shadowMap.enabled) {this.R.shadowMap.enabled = false; this.sun.castShadow = false}}
 
-  makeGuy() {this.faces = Object.fromEntries(['calm', 'eek', 'glad', 'gone'].map(m => [m, face(m)])); this.bodies = [0, 1, 2, 3].map(body); this.skin = mat('#fff', {map: this.faces.calm}); const edge = mat('#c98a3a');
+  makeGuy() {this.faces = Object.fromEntries(['calm', 'eek', 'glad', 'gone'].map(m => [m, face(m)])); this.bodies = [0, 1, 2, 3].map(body); this.skin = mat('#fff', {map: this.faces.calm, emissive: '#fff', emissiveMap: this.faces.calm, emissiveIntensity: .32}); const edge = mat('#f0d59c', {emissive: '#f0d59c', emissiveIntensity: .2}), stick = mat('#c98a3a');
     const g = this.guy = new T.Group, b = this.body = new T.Mesh(this.bodies[0], [this.skin, edge]); b.castShadow = true; g.add(b); const limb = new T.CapsuleGeometry(.045, .26, 3, 6); limb.translate(0, -.17, 0);
-    this.limbs = [[-.42, .02, -1], [.42, .02, 1], [-.18, -.42, -.2], [.18, -.42, .2]].map(([x, y, s]) => {const m = new T.Mesh(limb, edge); m.position.set(x, y, 0); m.userData.s = s; b.add(m); return m}); this.S.add(g); this.squash = 1; this.turn = 0}
-  makeToaster() {const g = this.toaster = new T.Group, red = mat('#ff8a3d', {roughness: .3}), chrome = mat('#dfe7ec', {roughness: .25, metalness: .3}), dark = mat('#3a2a22');
-    const b = new T.Mesh(slab(2.2, 2, .5, 3), red); b.castShadow = true; g.add(b); for (const z of [-.4, .4]) {const s = new T.Mesh(new T.BoxGeometry(2.2, .06, .34), dark); s.position.set(0, .01, z); g.add(s)}
-    const band = new T.Mesh(slab(2.24, .3, .1, 3.04), chrome); band.position.y = -1.6; g.add(band); const lever = this.lever = new T.Mesh(new T.BoxGeometry(.9, .22, .4), chrome); lever.position.set(0, -.45, -1.25); lever.castShadow = true; g.add(lever);
-    for (let i = 0; i < 9; i++) {const c = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, 2.2, 28), mat(['#d7263d', '#fffaf0', '#ffd23f'][i % 3])); c.position.y = -3.15 - i * 2.3; const rim = new T.Mesh(new T.CylinderGeometry(1.78, 1.78, .16, 28), chrome); rim.position.y = c.position.y + 1.1; g.add(c, rim)}
+    this.limbs = [[-.42, .02, -1], [.42, .02, 1], [-.18, -.42, -.2], [.18, -.42, .2]].map(([x, y, s]) => {const m = new T.Mesh(limb, stick); m.position.set(x, y, 0); m.userData.s = s; b.add(m); return m}); this.S.add(g); this.squash = 1; this.turn = 0}
+  /* his box of saltines, on a stack of cans */
+  makeBox() {const g = this.box = new T.Group, chrome = mat('#dfe7ec', {roughness: .25, metalness: .3}), w = 2.9, d = 1.5, h = 2.05, b = this.carton = new T.Group; b.position.y = -h;
+    const label = canvas(512, 362, (c, W, H) => {c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W, H); c.fillStyle = '#d7263d'; c.fillRect(0, 0, W, 66); c.fillRect(0, H - 40, W, 40); c.beginPath(); c.ellipse(W / 2, 196, 226, 96, 0, 0, 7); c.fill(); c.fillStyle = '#ffe9bd'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '82px Chango, "Arial Black", sans-serif'; c.fillText('Saltine', W / 2, 200, 400)});
+    
+    const side = mat('#d7263d'), front = mat('#fff', {map: label}), wall = (W, D, x, z, m) => {const q = new T.Mesh(new T.BoxGeometry(W, h, D), m); q.position.set(x, h / 2, z); q.castShadow = q.receiveShadow = true; b.add(q); return q};
+    wall(w, .07, 0, -d / 2, [side, side, side, side, side, front]); wall(w, .07, 0, d / 2, side); wall(.07, d, -w / 2, 0, side); wall(.07, d, w / 2, 0, side);
+    const flap = mat('#fff3d6'); for (const [W, D, x, z, rx, rz] of [[w, .75, 0, d / 2 + .3, .5, 0], [.65, d, -w / 2 - .26, 0, 0, .5], [.65, d, w / 2 + .26, 0, 0, -.5]]) {const f = new T.Mesh(new T.BoxGeometry(W, .05, D), flap); f.position.set(x, h - .16, z); f.rotation.set(rx, 0, rz); f.castShadow = true; b.add(f)}
+    /* the rest of the sleeve, waiting their turn */
+    const pal = this.bodies[0], m = [mat('#fff', {map: this.faces.calm}), mat('#f0d59c')]; for (const x of [-.96, 0, .96]) for (let i = 0; i < 9; i++) {if (!x && i > 3 && i < 6) continue; const q = new T.Mesh(pal, m); q.position.set(x, h - .52 - (i % 3) * .03, -.56 + i * .14); q.rotation.y = Math.PI; b.add(q)}
+    g.add(b); this.lever = new T.Object3D; g.add(this.lever);
+    for (let i = 0; i < 9; i++) {const c = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, 2.2, 28), mat(['#d7263d', '#fffaf0', '#ffd23f'][i % 3])); c.position.y = -h - 1.12 - i * 2.3; const rim = new T.Mesh(new T.CylinderGeometry(1.78, 1.78, .16, 28), chrome); rim.position.y = c.position.y + 1.1; g.add(c, rim)}
     g.position.set(0, SPEC.tee, -2); this.S.add(g);
     /* the ketchup bottle, hanging over it all */
     const k = this.bottle = new T.Group, L = [[0, 0], [.35, 0], [.5, .9], [.95, 1], [1, 1.5], [1.5, 2.2], [1.6, 6], [1.3, 6.6], [0, 6.7]].map(p => new T.Vector2(...p)), bt = new T.Mesh(new T.LatheGeometry(L, 26), mat('#d3121f', {roughness: .25})); const cap = new T.Mesh(new T.CylinderGeometry(1, .5, 1, 20), mat('#fffaf0')); cap.position.y = .5; const lab = new T.Mesh(new T.CylinderGeometry(1.63, 1.6, 1.8, 26, 1, true), mat('#fffaf0', {side: T.DoubleSide})); lab.position.y = 4; k.add(bt, cap, lab); k.position.set(0, 14, -13); k.rotation.x = -.5; this.S.add(k)}
@@ -92,11 +103,11 @@ export class Look {
 
   draw(run, dt, t, calm) {const g = this.guy, map = this.map, air = run.air && run.phase === 'run', ease = k => 1 - Math.exp(-k * dt);
     g.position.set(run.x, run.y, run.z); const near = run.phase === 'run' && run.z - run.sauce < 5 && run.t > SPEC.sauce.wait, mood = run.phase === 'over' ? run.result === 'soup' ? 'glad' : 'gone' : near || (air && run.vy < -9) || run.rest ? 'eek' : run.streak > 1 ? 'glad' : 'calm';
-    if (this.skin.map !== this.faces[mood]) this.skin.map = this.faces[mood]; const lvl = run.crumbs >= 15 ? 0 : run.crumbs >= 9 ? 1 : run.crumbs >= 3 ? 2 : 3; if (lvl !== this.bodyLevel) {this.body.geometry = this.bodies[lvl]; this.bodyLevel = lvl}
+    if (this.skin.map !== this.faces[mood]) this.skin.map = this.skin.emissiveMap = this.faces[mood]; const lvl = run.crumbs >= 15 ? 0 : run.crumbs >= 9 ? 1 : run.crumbs >= 3 ? 2 : 3; if (lvl !== this.bodyLevel) {this.body.geometry = this.bodies[lvl]; this.bodyLevel = lvl}
     this.squash += (1 - this.squash) * ease(11); this.body.scale.set(1 + (1 - this.squash) * .5, this.squash, 1 + (1 - this.squash) * .5);
     if (air) this.turn += dt * (2.5 + run.vz * .75); else {const flat = Math.round(this.turn / 6.2832) * 6.2832; this.turn += (flat - this.turn) * ease(10)}
     this.body.rotation.set(run.phase === 'aim' ? 0 : this.turn, run.phase === 'aim' ? Math.PI : Math.PI + Math.sin(t * 2) * .25, 0); this.limbs.forEach((m, i) => {const s = m.userData.s, wild = air ? 1 : .15; m.rotation.z = (i < 2 ? s * 1.5 : s * .8) + Math.sin(t * (air ? 17 : 5) + i * 2) * .5 * wild; m.rotation.x = Math.sin(t * 13 + i) * .7 * wild});
-    if (run.phase === 'aim') g.position.y = SPEC.tee + .55 - (this.aimAt ? (-.45 - this.lever.position.y) * .9 : Math.sin(t * 3) * .04); if (run.phase === 'over' && run.result === 'soup') {this.done ??= {t: 0}; this.done.t += dt; g.position.y = map.bowl.y + .28 + Math.sin(t * 2.4) * .07 - Math.max(0, .7 - this.done.t * 1.6); this.body.rotation.set(.75 + Math.sin(t * 1.6) * .1, Math.PI + Math.sin(t * .8) * .25, 0)}
+    const pulled = run.phase === 'aim' && this.aimAt ? (-.45 - this.lever.position.y) / .9 : 0; this.carton.scale.y += (1 - pulled * .22 - this.carton.scale.y) * ease(16); if (run.phase === 'aim') g.position.y = SPEC.tee + .32 - pulled * .75 + (pulled ? 0 : Math.sin(t * 3) * .04); if (run.phase === 'over' && run.result === 'soup') {this.done ??= {t: 0}; this.done.t += dt; g.position.y = map.bowl.y + .28 + Math.sin(t * 2.4) * .07 - Math.max(0, .7 - this.done.t * 1.6); this.body.rotation.set(.75 + Math.sin(t * 1.6) * .1, Math.PI + Math.sin(t * .8) * .25, 0)}
     if (run.phase === 'over' && (run.result === 'sauce' || run.result === 'stuck')) {this.done ??= {t: 0}; this.done.t += dt; g.position.y += .25 - Math.min(.5, this.done.t * .5); run.sauce = Math.min(run.z + 1.2, run.sauce + dt * 2.5)}
     /* where he'll land, and the ring that closes on it */
     const L = this.aimAt || (air ? run.land : null), fl = L && run.floor(L.x, L.z), ok = !!fl && L.y > fl.y - .4; this.spot.visible = ok; this.close.visible = false; if (ok) {this.spot.position.set(L.x, fl.y + .05, L.z); const left = L.time - run.t; this.spot.material.color.set('#ffffff'); this.spot.scale.setScalar(1);
