@@ -1,0 +1,10 @@
+/* ANTS!: the line between two players. It uses the same Firebase "rooms" as the other Saltine games: rooms/VA<code>/meta says whose match it is,
+   and each player writes only their own rooms/VA<code>/players/<them>. These settings are meant to be public. */
+const FB = {apiKey: 'AIzaSyDyRaCnNSoie7FF62-KmFIjrozEXEa3_s0', authDomain: 'eastlin-roulette.firebaseapp.com', databaseURL: 'https://eastlin-roulette-default-rtdb.firebaseio.com', projectId: 'eastlin-roulette', storageBucket: 'eastlin-roulette.firebasestorage.app', messagingSenderId: '967692604618', appId: '1:967692604618:web:2180048ed8a7f0f9571033'};
+const soon = (p, ms = 12000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
+let going = null; export const connect = () => window.__ANTSMOCK ? Promise.resolve(window.__ANTSMOCK) : going ??= open().catch(e => {going = null; throw e});
+async function open() {const B = 'https://www.gstatic.com/firebasejs/10.14.1/', [A, U, D] = await soon(Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-database.js')]));
+  /* a separate player for each tab, kept through a refresh */
+  const app = A.getApps().find(a => a.name === 'ants') || A.initializeApp(FB, 'ants'), auth = (() => {try {return U.initializeAuth(app, {persistence: U.browserSessionPersistence})} catch (e) {return U.getAuth(app)}})(); await soon(auth.authStateReady()); const user = auth.currentUser || (await soon(U.signInAnonymously(auth))).user, db = D.getDatabase(app), R = p => D.ref(db, p);
+  return {uid: user.uid, get: async p => {const s = await soon(D.get(R(p))); return s.exists() ? s.val() : null}, set: (p, v) => D.set(R(p), v), remove: p => D.remove(R(p)), on: (p, cb) => D.onValue(R(p), s => cb(s.val()), () => {}), gone: p => D.onDisconnect(R(p)).remove(), up: cb => D.onValue(R('.info/connected'), s => cb(!!s.val()))}}
+export const newCode = () => [...crypto.getRandomValues(new Uint32Array(5))].map(x => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');

@@ -44,7 +44,7 @@ class Game{
   drop(T,i){const j=--T.n;T.s[i]=T.s[j];T.u[i]=T.u[j];T.hp[i]=T.hp[j];T.v[i]=T.v[j];T.id[i]=T.id[j]}
   /* strength of the column in hits a second. It snowballs: grow is how many times stronger it is by the end */
   power(t){const L=this.L;return 17*L.hard*L.grow**Math.min(1.1,t/L.long)*(L.shape[Math.min(L.shape.length-1,Math.floor(t*2))])}
-  row(s,p,fast){const per=p*SPEC.gap/SPEC.antSpeed/SPEC.row,K=SPEC.ranks;let k=0;while(k<K.length-1&&per>K[k]*1.25)k++;const hi=K[k],lo=k?K[k-1]:0,want=(per-lo)/(hi-lo);
+  row(s,p,fast){const per=p*SPEC.gap/SPEC.antSpeed/SPEC.row,K=SPEC.ranks;let k=0;while(k<K.length-1&&per>K[k]*1.25)k++;const hi=this.deep&&per>K[k]?per:K[k],lo=k?K[k-1]:0,want=(per-lo)/(hi-lo);
     for(let i=0;i<SPEC.row;i++){const hp=this.R()<want?hi:lo;if(hp)this.add(this.A,s+(this.R()-.5)*.2,(i+.5)/SPEC.row*1.8-.9+(this.R()-.5)*.1,hp,fast||1);this.spawned+=hp}}
   /* what the gate multiplies by right now: it warms up while you feed it */
   get times(){return Math.max(1,Math.round(this.gate*(SPEC.cold+(1-SPEC.cold)*this.heat)))}
