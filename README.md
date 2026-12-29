@@ -1,8 +1,24 @@
 # saltine.wtf
 
-Free browser games. Every folder is one game and its address: `roulette/` is saltine.wtf/roulette.
+Free browser games. Every folder is one page, and its name is its address: `roulette/` is saltine.wtf/roulette.
 
-- Pushing to `main` updates the live site.
-- To add a game, put it in its own folder with an `index.html`, then add it to the shelf in the root `index.html`.
+| Path | What it is |
+|---|---|
+| `index.html` | Front page: the cracker, the game shelf, the trophy shelf |
+| `roulette/` | American Roulette |
+| `shoot/` | Can You Even Shoot? Exported from Godot, computers only |
+| `pachinko/` | Ragdoll Pachinko, solo and two-player |
+| `report/` | The bug report form every game shares |
+| `trophies.js` | Trophies for the whole site |
+| `404.html` | The page for a wrong address |
+
+## Working on it
+
+- Pushing to `main` updates the live site within a few minutes.
+- **To add a game:** put it in its own folder with an `index.html`, add it to the shelf in the root `index.html`, and add a line to `GAMES` in `report/index.html` so it can link to `/report/?g=<key>`.
+- **To award a trophy:** load `/trophies.js` and call `SaltineTrophies.add(id)`. Trophies are saved on the player's own device.
+- **Pachinko:** raise the `?v=` number in `pachinko/index.html` when a script changes, or browsers keep the old one.
+- **Can You Even Shoot?:** don't edit `shoot/` by hand. It's replaced by each new export.
 - `CNAME` holds the custom domain. Don't delete it.
-- This repo is public. Never commit passwords or private keys. The Firebase settings in `roulette/index.html` are meant to be public.
+
+This repo is public. Never commit passwords or private keys. The Firebase settings in the games are meant to be public; the database rules are what protect the data.
