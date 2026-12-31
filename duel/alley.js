@@ -1,8 +1,8 @@
 /* CRACKER ALLEY, what you see and touch: the machine, the flick, the replay. The rules and the roll are in alley-rules.js. */
 import * as T3 from '/soup/three.min.js';
-import {SPEC, RINGS, VALUE, holeOf, away, height, send, aim, write, read, points, rules} from './alley-rules.js?v=2';
+import {SPEC, RINGS, VALUE, holeOf, away, height, speedFor, send, aim, write, read, points, rules} from './alley-rules.js?v=3';
 const S = SPEC, wait = ms => new Promise(r => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), calm = matchMedia('(prefers-reduced-motion:reduce)');
-const YB = .16, ZB = 1.95, Q = Math.SQRT1_2, FROM = .55, LIP = S.lip, FAT = 1.22, RUN = .6, LINE = 1, BACK = .42, FLAT = S.r * FAT;   /* you can move a cracker between BACK and LINE */
+const YB = .16, ZB = 1.95, Q = Math.SQRT1_2, FROM = .55, LIP = S.lip, FAT = 1.22, FLY = 1.35, PUSH = 1 / 230, LINE = 1, BACK = .42, FLAT = S.r * FAT;   /* you can move a cracker between BACK and LINE */
 const paper = (w, h, draw) => {const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 8; draw(g, w, h); document.fonts?.ready.then(() => {draw(g, w, h); t.needsUpdate = true}); return t};
 
 export function mount(box, {commit, fx, draft}) {
@@ -37,10 +37,13 @@ export function mount(box, {commit, fx, draft}) {
   function shout(t, big) {yell.textContent = t; yell.className = ''; void yell.offsetWidth; yell.className = 'go' + (big ? ' big' : '')}
   const small = (t, f) => Object.assign(document.createElement('button'), {type: 'button', textContent: t, onclick: f}), tapes = () => tape.replaceChildren(...(mode === 'watch' ? [small(speed === 1 ? 'Speed up' : 'Normal speed', () => {speed = speed === 1 ? 3 : 1; tapes()}), small('Skip', () => quit?.())] : (mode === 'idle' || mode === 'play' && !L.length && live) && st.runs[them()] ? [small(`Watch ${name}`, again)] : []));
 
-  /* one cracker, from the flick to the hole */
-  function toss(s, id) {const f = send(s), P = f.path, n = f.steps, x0 = s.x0 / 1000, d0 = -ball.position.z, RUN2 = RUN * (LIP - d0) / (LIP - FROM); let t = 0, last = performance.now(), hi = 0, bumped = 0; ball.visible = true; ball.scale.setScalar(1); const from = ball.position.x; fx.note(95, 0, RUN2 * .9 / speed, .28, 'triangle', 150);
-    return new Promise(done => {const tick = now => {if (dead || id !== run) return done(false); t += clamp((now - last) / 1000, 0, .1) * speed; last = now; dirty = 2;
-        if (t < RUN2) {const u = t / RUN2, d = d0 + (LIP - d0) * u; ball.position.set(from + (x0 - from) * u, hump(d) + S.r * FAT, -d); ball.rotation.x = .3 - (d - FROM) / S.r * .8} else {const i = Math.min(n - 1, Math.floor((t - RUN2) * 120)); at3(P[i * 3], P[i * 3 + 1], Math.max(S.r * FAT, P[i * 3 + 2])); ball.rotation.x -= .11 * speed; ball.rotation.z += .05 * speed;
+  /* one cracker, from the flick to the hole. It leaves at the speed of your finger and eases into the jump, so there's no stop in between.
+     While you're still flicking, `s` can change under it: s.settle() is called when time's up */
+  const lipSpeed = v => Math.hypot((v - S.v0) / S.time + S.g * S.time / 2, (S.r - S.z0) / S.time + S.g * S.time / 2) * FLY, LAND = S.time * 120;
+  function toss(s, id) {let f = null, P, n, at = 0, last = performance.now() - 16, hi = 0, bumped = 0, d = -ball.position.z, x = ball.position.x; s.u ??= speedFor(s.v / 1000) * PUSH; ball.visible = true; ball.scale.setScalar(1); fx.note(95, 0, .5 / speed, .28, 'triangle', 150);
+    return new Promise(done => {const tick = now => {if (dead || id !== run) return done(false); let dt = clamp((now - last) / 1000, 0, .05) * speed; last = now; dirty = 2;
+        if (!f) {if (s.settle && (d > 1.7 || now - s.t0 > 100)) s.settle(); const left = LIP - d, u1 = lipSpeed(s.v / 1000), go = s.u * dt; if (go < left) {x += (s.x0 / 1000 - x) * go / left; s.u = Math.max(u1, s.u - Math.max(0, s.u * s.u - u1 * u1) / (2 * left) * dt); d += go; ball.position.set(x, hump(d) + FLAT, -d); ball.rotation.x -= go / S.r * .8} else {s.settle?.(); f = send(s); P = f.path; n = f.steps; dt -= left / s.u}}
+        if (f) {at += dt * 120 * (at < LAND ? FLY : 1); const i = Math.min(n - 1, Math.floor(at)), w = Math.min(1, at - i), k = Math.min(n - 1, i + 1), g = q => P[i * 3 + q] + (P[k * 3 + q] - P[i * 3 + q]) * w; at3(g(0), g(1), Math.max(FLAT, g(2))); ball.rotation.x -= .11 * speed; ball.rotation.z += .05 * speed;
           while (hi < f.hits.length && f.hits[hi][0] / 2 <= i) {const [, w, v] = f.hits[hi++]; if (now - bumped < 30) continue; bumped = now; w === 'b' ? fx.note(190, 0, .07, Math.min(.4, v * .3), 'sine', 90) : w === 'r' ? fx.note(620 + Math.random() * 120, 0, .06, Math.min(.3, v * .3), 'triangle', 420) : fx.note(260, 0, .06, Math.min(.25, v * .3), 'square', 160)}
           if (i >= n - 1) return done(f)}
         requestAnimationFrame(tick)}; requestAnimationFrame(tick)})}
@@ -49,14 +52,18 @@ export function mount(box, {commit, fx, draft}) {
 
   /* ---------- watching ---------- */
   async function watch(list, who) {const id = ++run; let out; const skip = new Promise(r => {out = r}); quit = () => {if (id === run) run++; out()}; mode = 'watch'; live = false; L = []; speed = 1; dress(who); hold(); tapes(); hud(); shout(`${name}'s turn`);
-    const all = async () => {await wait(800); for (const s of list) {if (dead || id !== run) return; const a = s.x0 / 1000, e = S.half - FLAT; hold(clamp(a - (s.x / 1000 - a) / (away(s.v / 1000) - LIP) * (LIP - FROM), -e, e)); await wait(260 / speed); if (dead || id !== run) return; const f = await toss(s, id); if (!f || !await sink(s, id, f)) return} await wait(700 / speed)}; const token = ++shown; await Promise.race([all(), skip]); if (dead || token !== shown) return false; quit = null; run++; return true}
+    const all = async () => {await wait(800); for (const s of list) {if (dead || id !== run) return; const a = s.x0 / 1000, e = S.half - FLAT; hold(clamp(a - (s.x / 1000 - a) / (away(s.v / 1000) - LIP) * (LIP - FROM), -e, e)); await wait(260 / speed); if (dead || id !== run) return; const f = await toss({...s}, id); if (!f || !await sink(s, id, f)) return} await wait(700 / speed)}; const token = ++shown; await Promise.race([all(), skip]); if (dead || token !== shown) return false; quit = null; run++; return true}
   async function again() {const back = mode; if (!await watch(st.runs[them()], them())) return; if (back === 'play') begin([]); else settle()}
   function settle() {mode = 'idle'; live = false; L = []; dress(me); ball.visible = false; fell = null; tapes(); hud(); dirty = 3; api.onaim?.()}
   const seenKey = 'duel.alley.seen', seen = d => {try {return localStorage.getItem(seenKey) === d} catch (e) {return false}}, saw = d => {try {localStorage.setItem(seenKey, d)} catch (e) {}};
 
   /* ---------- playing ---------- */
   function begin(list) {mode = 'play'; L = list; dress(me); fell = null; hold(); live = true; tapes(); hud(); api.onaim?.()}
-  async function shoot(x, v) {const id = ++run, s = aim(x, v, ball.position.x, -ball.position.z); s.got = send(s).got; live = false; draft.set(write([...L, s])); tapes(); api.onaim?.(); const f = await toss(s, id); if (!f || !await sink(s, id, f)) return; if (L.length >= S.balls) {await wait(700); if (!dead && id === run) {mode = 'idle'; commit(write(L))} return} begin(L)}
+  /* m is the flick so far. The cracker is already rolling when your finger lets go, so the shot is settled at the end of the flick */
+  let shot = null;
+  function launch(m, ended) {const id = ++run, px = ball.position.x, d = -ball.position.z, s = {...aim(m.x, m.v, px, d), t0: performance.now(), u: m.sp * PUSH}; live = false; tapes(); api.onaim?.();
+    s.settle = () => {const q = !ended && flicked() || m; s.settle = null; shot = null; Object.assign(s, aim(q.x, q.v, px, d)); s.u = Math.max(s.u, (q.sp - m.sp) * PUSH + s.u); s.got = send(s).got; if (id === run) draft.set(write([...L, s]))}; shot = s; if (ended) s.settle(); shoot(s, id)}
+  async function shoot(s, id) {const f = await toss(s, id); if (!f || !await sink({x: s.x, v: s.v, x0: s.x0, got: s.got}, id, f)) return; if (L.length >= S.balls) {await wait(700); if (!dead && id === run) {mode = 'idle'; commit(write(L))} return} begin(L)}
   const api = {onaim: null, called(n) {name = n},
     set(s) {run++; shown++; quit = null; st = s; settle()},
     async fall(s, g) {name = g.name; if (g.by === me) return; st = s; if (seen(g.d)) return; if (await watch(s.runs[g.by] || [], g.by)) saw(g.d)},
@@ -69,16 +76,17 @@ export function mount(box, {commit, fx, draft}) {
   const ray = new T3.Raycaster(), P2 = new T3.Vector2(), V = new T3.Vector3(), ground = new T3.Plane(new T3.Vector3(0, 1, 0), -FLAT), pane = new T3.Plane().setFromNormalAndCoplanarPoint(new T3.Vector3(0, Q, Q), new T3.Vector3(0, YB, -ZB)); let grip = null;
   const spot = (x, y, z) => {V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * cv.clientWidth, (1 - V.y) / 2 * cv.clientHeight]}, under = (x, y, plane) => {P2.set(x / cv.clientWidth * 2 - 1, 1 - y / cv.clientHeight * 2); ray.setFromCamera(P2, cam); return ray.ray.intersectPlane(plane, V)};
   /* where on the lane is your finger? Kept between the rails, behind the line */
-  function place() {const y = clamp(grip.y + grip.oy, spot(0, FLAT, -LINE)[1], spot(0, FLAT, -BACK)[1]), q = under(grip.x + grip.ox, y, ground), e = S.half - FLAT; if (q) ball.position.set(clamp(q.x, -e, e), FLAT, clamp(q.z, -LINE, -BACK)); dirty = 2}
+  function place(line = LINE) {const y = clamp(grip.y + grip.oy, spot(0, FLAT, -line)[1], spot(0, FLAT, -BACK)[1]), q = under(grip.x + grip.ox, y, ground), e = S.half - FLAT; if (q) ball.position.set(clamp(q.x, -e, e), FLAT, clamp(q.z, -line, -BACK)); dirty = 2}
   const touch = e => {const r = cv.getBoundingClientRect(); grip.x = e.clientX - r.left; grip.y = e.clientY - r.top};
   cv.onpointerdown = e => {if (!live || pts) return; e.preventDefault(); pid = e.pointerId; try {cv.setPointerCapture(pid)} catch (x) {} pts = [[e.clientX, e.clientY, e.timeStamp]]; grip = {}; touch(e); const [x, y] = spot(ball.position.x, FLAT, ball.position.z); grip.ox = x - grip.x; grip.oy = y - grip.y; grip.far = Math.hypot(grip.ox, grip.oy) > 60};
-  cv.onpointermove = e => {if (!pts || e.pointerId !== pid) return; const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pts.push([c.clientX, c.clientY, c.timeStamp || e.timeStamp]); if (live) {touch(e); place()}};
-  cv.onpointercancel = () => {pts = grip = null};
-  cv.onpointerup = e => {if (!pts || e.pointerId !== pid) return; const A = pts, g = grip; A.push([e.clientX, e.clientY, e.timeStamp]); if (live) {touch(e); place()} pts = grip = null; if (!live) return;
-    /* only the last quick push counts, not the holding before it */
-    const z = A[A.length - 1], slow = i => {let j = i; while (j > 0 && A[i][2] - A[j][2] < 24) j--; const t = A[i][2] - A[j][2]; return t >= 24 && (A[j][1] - A[i][1]) / t < .2}; let i = A.length - 1; while (i > 0 && z[2] - A[i - 1][2] <= 110 && !(i < A.length - 1 && slow(i))) i--;
-    const a = A[i], dt = Math.max(16, z[2] - a[2]), dx = z[0] - a[0], dy = z[1] - a[1], sp = Math.hypot(dx, dy) / dt * 1000; if (dy > -18 || sp < 260 || Math.abs(dx) > -dy * 1.6) {if (Math.hypot(z[0] - A[0][0], z[1] - A[0][1]) < 12) shout('Flick up'); return}
-    const v = height(sp), y = spot(0, YB + v * Q, -(ZB + v * Q))[1], q = under(g.x + g.ox + dx / -dy * (g.y + g.oy - y), y, pane); shoot(q ? q.x : 0, v)};
+  /* only the last quick push counts, not the holding before it. Gives where it points on the board and how hard, or nothing if it isn't a flick up */
+  function flicked() {const A = pts, g = grip; if (!A || !g) return null; const z = A[A.length - 1], slow = i => {let j = i; while (j > 0 && A[i][2] - A[j][2] < 24) j--; const t = A[i][2] - A[j][2]; return t >= 24 && (A[j][1] - A[i][1]) / t < .2}; let i = A.length - 1, h; while (i > 0 && z[2] - A[i - 1][2] <= 110 && !(i < A.length - 1 && slow(i))) i--; h = i; while (h < A.length - 2 && z[2] - A[h + 1][2] >= 45) h++;
+    const pace = q => Math.hypot(z[0] - q[0], z[1] - q[1]) / Math.max(12, z[2] - q[2]) * 1000, a = A[i], dx = z[0] - a[0], dy = z[1] - a[1], sp = Math.max(pace(a), pace(A[h])); if (z[2] - a[2] < 8 || dy > -18 || Math.abs(dx) > -dy * 1.6) return null;
+    const v = height(sp), y = spot(0, YB + v * Q, -(ZB + v * Q))[1], q = under(g.x + g.ox + dx / -dy * (g.y + g.oy - y), y, pane); return {x: q ? q.x : 0, v, sp}}
+  const HARD = 600, note = e => {const all = e.getCoalescedEvents?.() || []; for (const c of all.length ? all : [e]) pts.push([c.clientX, c.clientY, c.timeStamp || e.timeStamp]); touch(e)};
+  cv.onpointermove = e => {if (!pts || e.pointerId !== pid) return; note(e); if (!live) return; place(); if (grip.y + grip.oy < spot(0, FLAT, -LINE)[1]) {const m = flicked(); if (m && m.sp >= HARD) {place(LINE + .14); launch(m)}}};
+  cv.onpointercancel = () => {shot?.settle?.(); pts = grip = null};
+  cv.onpointerup = e => {if (!pts || e.pointerId !== pid) return; const A = pts; A.push([e.clientX, e.clientY, e.timeStamp]); touch(e); if (shot) shot.settle(); else if (live) {place(); const m = flicked(); if (m && m.sp >= HARD) launch(m, true); else if (m && m.sp > 300) shout('Harder'); else if (Math.hypot(e.clientX - A[0][0], e.clientY - A[0][1]) < 12) shout('Flick up')} pts = grip = null};
 
   /* ---------- drawing ---------- */
   function size() {const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.max(.262, .145 / cam.aspect)) * 57.2958; cam.position.set(0, 1.42, 1.9); cam.lookAt(0, .12, -2); cam.updateProjectionMatrix(); dirty = 2}

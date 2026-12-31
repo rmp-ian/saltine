@@ -5,7 +5,7 @@ import * as hoops from './hoops-rules.js?v=1';
 import * as derby from './derby-rules.js?v=1';
 import * as sea from './sea.js?v=1';
 import * as pool from './pool-rules.js?v=1';
-import * as alley from './alley-rules.js?v=2';
+import * as alley from './alley-rules.js?v=3';
 const N = () => {let s = 0; for (let i = 0; i < 12; i++) s += Math.random(); return s - 6}, any = a => a[Math.random() * a.length | 0];
 /* the dials: how shaky each bot is */
 export const DIAL = {
@@ -51,6 +51,6 @@ function poolTurn(st, me, d) {const T = pool.begin(st, me), L = [], S = pool.SPE
     const s = {a, p, first: f.first, pots: f.pots.map(x => x.i), at: T.hand ? at : null}; L.push(s); pool.step(T, s.first, s.pots, f.end)} return pool.write(L, T.b)}
 
 /* ---------- skeeball: mostly the 40, and now and then the bot gets greedy ---------- */
-function alleyTurn(st, me, [es, ea, greed]) {const S = alley.SPEC, L = []; for (let i = 0; i < S.balls; i++) {const t = Math.random() < greed ? any(alley.RINGS.slice(4)) : alley.RINGS[3], v = Math.max(0, Math.min(1.1, t.v + N() * es * S.feel)), s = alley.aim(t.x + N() * ea * alley.away(v), v, t.x * .7, .55); s.got = alley.send(s).got; L.push(s)} return alley.write(L)}
+function alleyTurn(st, me, [es, ea, greed]) {const S = alley.SPEC, L = []; for (let i = 0; i < S.balls; i++) {const t = Math.random() < greed ? any(alley.RINGS.slice(4)) : alley.RINGS[3], v = Math.max(0, Math.min(1.1, t.v + N() * es * .62)), s = alley.aim(t.x + N() * ea * alley.away(v), v, t.x * .7, .55); s.got = alley.send(s).got; L.push(s)} return alley.write(L)}
 
 export const turn = (game, level, st, seat) => ({four, pong: pongTurn, sea: seaTurn, hoops: hoopsTurn, derby: derbyTurn, pool: poolTurn, alley: alleyTurn})[game](st, seat, DIAL[game][level - 1]);

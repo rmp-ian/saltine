@@ -5,7 +5,8 @@ export const SPEC = {
   balls: 9, r: .034, half: .38, top: 1.02,        /* crackers each, their size, half the board's width, how far up it goes */
   v0: -.07, z0: .212, time: .52, g: 3.96,         /* where the ramp lets go, seconds to land, how hard the slope pulls */
   wall: .05, thick: .008, bounce: .32, rim: .45,  /* ring height and thickness, bounce off the board and off the rings */
-  mid: 1500, up: .47, feel: .62, help: .08, help100: .16, reach: .16, reachBack: 1.95, lip: 1.75
+  mid: 1330, up: .47, feel: .68, soft: .5,       /* flick power: the middling speed, where it lands, how much speed matters, and how much too-hard counts */
+  help: .08, help100: .16, reach: .16, reachBack: 1.95, lip: 1.75
 };
 /* value, middle, size. The big ones share a top, so a cracker always rolls down to the hole at the bottom of the ring it's in.
    The 10 is the slot along the bottom: anything that reaches the board and rolls off is worth 10. Falling short is worth nothing */
@@ -29,7 +30,7 @@ export function roll(x1, v1, x0 = x1 * .72) {const dt = 1 / 240, path = [], hits
 
 /* a flick becomes a spot on the board */
 export const away = v => S.reachBack + v * .7071;
-export const height = speed => Math.max(0, Math.min(1.1, S.up + S.feel * Math.log(speed / S.mid)));
+const TOP = .885; export const height = speed => {const v = S.up + S.feel * Math.log(speed / S.mid); return Math.max(0, Math.min(1.1, v > TOP ? TOP + (v - TOP) * S.soft : v))}, speedFor = v => S.mid * Math.exp(((v > TOP ? TOP + (v - TOP) / S.soft : v) - S.up) / S.feel);
 /* a cracker let go at (px, d) on the lane and headed for (x, v). Close to a cup it gets a nudge, a bigger one for the 100s */
 export function aim(x, v, px = 0, d = 0) {let best = null, m = S.reach; for (const q of RINGS) {if (!q.cup) continue; const e = Math.hypot(q.x - x, q.v - v); if (e < m) {m = e; best = q}} if (best) {const h = best.n === 100 ? S.help100 : S.help; x += (best.x - x) * h; v += (best.v - v) * h}
   x = Math.max(-.5, Math.min(.5, x)); const e = S.half - S.r, x0 = Math.max(-e, Math.min(e, px + (x - px) * (S.lip - d) / (away(v) - d))); return {x: Math.round(x * 1000), v: Math.round(v * 1000), x0: Math.round(x0 * 1000)}}
