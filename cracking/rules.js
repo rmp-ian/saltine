@@ -8,7 +8,7 @@ const SPEC = {
   base: [1.05, .66, .95, .58, .8, 1.1],           // units a second for each spot once it's automatic
   spots: [4, 4, 4, 4, 3, 2],                      // spots to buy before you can automate. Trucks and docks grow by one later
   faster: 1.25, speeds: [8, 14], old: .6,         // each speed level, how many there are (lines, then trucks and docks), and how fast an untrained crew works
-  wait: [[12, 17, 22], 40, 5, 1.7],              // seconds of income: each spot, automating, first speed, times this for each one after
+  wait: [[8, 12, 15], 15, 3.5, 1.7],              // seconds of income: each spot, automating, first speed, times this for each one after
   slower: [.3, .1, .2], boom: 1.35,               // later areas take longer: a share per area in round one, per area after that, and per round; income grows this much a round
   hold: [0, 60, 60, 60, 130, 130],                // how much can pile up in front of each area
   share: .75, start: 45,                          // the docks' share of boxes while you work them, and what's waiting when an area opens
