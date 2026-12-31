@@ -2,7 +2,8 @@
    A game file gives: rules.start(options), rules.play(state, seat, turn) and rules.over(state), plus mount() to draw it. A turn is a short string.
    Nobody's browser is in charge. Each player saves only their own turns, and every browser replays them all to work out the board. */
 import {connect, newCode, NOW, WHO} from './net.js?v=2';
-import {talk, tidy, words} from './talk.js?v=1';
+import {talk, tidy, words} from './talk.js?v=2';
+import {line} from './bot-talk.js?v=1';
 import * as four from './four.js?v=2';
 import * as pong from './pong-rules.js?v=1';
 import * as sea from './sea.js?v=1';
@@ -26,7 +27,7 @@ const load = (k, d) => {try {return JSON.parse(localStorage.getItem(KEY + k)) ??
 let myName = clean(load('name', '')), M = null, stops = [], place = 0;
 const list = () => load('matches', []).filter(m => m && /^[A-Z0-9]{6}$/.test(m.c) && GAMES[m.k]);
 const remember = m => store('matches', [m, ...list().filter(x => x.c !== m.c)].slice(0, 40));
-const forget = c => {store('matches', list().filter(x => x.c !== c)); try {localStorage.removeItem(KEY + 'bot.' + c)} catch (e) {}};
+const forget = c => {store('matches', list().filter(x => x.c !== c)); try {for (const k of ['bot.', 'talk.']) localStorage.removeItem(KEY + k + c)} catch (e) {}};
 /* a match against a bot never leaves this phone. Its code starts with 0, which real codes can't */
 const LEVELS = ['', 'Easy bot', 'Medium bot', 'Hard bot'], botCode = () => '0' + newCode().slice(1), botMatch = c => {const b = c[0] === '0' && load('bot.' + c); return b && GAMES[b.k] && LEVELS[b.b] ? b : null};
 const DC = c => `rooms/DC${c}`, DG = c => `rooms/DG${c}/meta`, query = q => location.pathname + (q || WHO ? '?' : '') + [q, WHO && 'p=' + WHO].filter(Boolean).join('&');
@@ -82,7 +83,7 @@ function home() {const mine = list(), here = place, rows = {}, box = el('div', {
 function fresh(k) {const G = GAMES[k], u = G.setup; let o = u?.opts(load('o.' + k)), foe = LEVELS[load('foe')] !== undefined ? +load('foe') : 0; const start = () => {if (u) store('o.' + k, o); store('foe', foe); table({k, o: G.seed ? G.seed() : u?.seed ? u.seed(o) : o, c: foe ? botCode() : newCode(), b: foe, s: 0, made: false})};
   const group = (name, label, list, was, pick) => el('fieldset', {className: name}, el('legend', {textContent: label}), ...list.map(([v, t]) => el('label', {className: 'pick'}, el('input', {type: 'radio', name, checked: v === was, onchange: () => pick(v)}), el('span', {textContent: t}))));
   askName(G.name, G.how, 'Start', start, el('div', {}, u && group('o', u.name, u.picks, o, v => {o = v}), group('foe', 'Against', [[0, 'A friend'], [1, 'Easy bot'], [2, 'Medium bot'], [3, 'Hard bot']], foe, v => {foe = v})), btn('Back', () => go('')))}
-async function arrive(c) {const here = place; if (c[0] === '0') {const b = botMatch(c); return b ? table({k: b.k, o: b.o, c, b: b.b, s: 0, made: true, players: b.players}) : panel('No match here', 'Bot matches only live on the phone they were started on.', row(btn('Dueling Crackers', () => go(''), true)))} panel('Finding the match...'); let f, meta, guest, players; const again = () => {leave(); arrive(c)};
+async function arrive(c) {const here = place; if (c[0] === '0') {const b = botMatch(c); return b ? table({k: b.k, o: b.o, c, b: b.b, s: 0, made: true, players: b.players, chat: b.chat}) : panel('No match here', 'Bot matches only live on the phone they were started on.', row(btn('Dueling Crackers', () => go(''), true)))} panel('Finding the match...'); let f, meta, guest, players; const again = () => {leave(); arrive(c)};
   try {f = await connect(); [meta, guest, players] = await Promise.all([f.get(DC(c) + '/meta'), f.get(DG(c)), f.get(DC(c) + '/players')])} catch (e) {if (here === place) lost(again); return} if (here !== place) return;
   if (!meta || meta.g !== 'duel' || !GAMES[meta.k]) return panel('No match here', 'The link may be missing a letter. You can start your own.', row(btn('Dueling Crackers', () => go(''), true)));
   const k = meta.k, {names} = gather(players), host = names[0] || clean(meta.n) || 'Your friend', mine = players?.[f.uid]?.s, sit = s => table({k, o: meta.o, c, s, made: true, f, players});
@@ -128,7 +129,7 @@ async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assig
   /* catch the board up with the turns. The other player's latest move is played out so you see it. */
   async function sync(quiet) {const o = merged(), g = replay(G.rules, o.turns, m.o), id = g.r + '_' + g.i, old = m.shown; if (o.names[1 - m.s] && m.made) remember({c: m.c, k: m.k, o: m.o, b: m.b, s: m.s, n: o.names[1 - m.s]}); m.now = g;
     if (id === old) return m.busy || paint(); if (old && m.view && g.r === m.viewR) return; m.shown = id; m.view = false; const mine = g.i > 0 && (g.over ? g.who !== m.s : g.who !== m.s), t = m.turn = (m.turn || 0) + 1;
-    const settled = () => {if (!alive() || t !== m.turn) return; m.busy = false; if (g.over) {B.win(g.over.cells, g.over.win === m.s); if (!quiet || !old) g.over.win === m.s ? tune(523, 659, 784, 1047) : g.over.win < 0 ? tune(440, 440) : tune(392, 330, 262)} B.turn(!g.over && g.who === m.s, m.s); paint(); if (m.b && !g.over && g.who !== m.s) think()};
+    const settled = () => {if (!alive() || t !== m.turn) return; m.busy = false; if (g.over) {B.win(g.over.cells, g.over.win === m.s); if (!quiet || !old) g.over.win === m.s ? tune(523, 659, 784, 1047) : g.over.win < 0 ? tune(440, 440) : tune(392, 330, 262)} B.turn(!g.over && g.who === m.s, m.s); paint(); if (m.b) {if (old) heckle(g); if (!g.over && g.who !== m.s) think()}};
     B.called?.(o.names[1 - m.s] || 'Friend'); B.turn(false, m.s); acts.replaceChildren(); if (!g.i || !old && mine) {B.set(g.st); return settled()}
     m.busy = true; if (!old) {B.set(g.before, 1 - m.s); paint(); await new Promise(r => setTimeout(r, 650)); if (!alive() || t !== m.turn) return} else paint(); if (!mine && old) tune(660); await B.fall(g.st, {by: g.i ? 1 - g.who : m.s, before: g.before, d: g.d, name: o.names[1 - m.s] || 'Friend'}); if (alive() && t === m.turn && G.load) B.set(g.st); settled()}
 
@@ -136,7 +137,7 @@ async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assig
   /* the bot's go. again is a rematch it lost the right to refuse */
   let thinking = false;
   async function think(again) {if (thinking) return; thinking = true; try {const {turn} = await import('./bots.js?v=1'); await new Promise(r => setTimeout(r, again ? 250 : 700)); if (!alive()) return; const g = m.now, r = again ? g.r + 1 : g.r, i = again ? 0 : g.i, st = again ? G.rules.start(m.o, r) : g.st; const t = turn(m.k, m.b, st, 1 - m.s); m.players = {...m.players, bot: {...m.players.bot, t: {...m.players.bot.t, [r + '_' + i]: t}}}; keepBot(); thinking = false; sync()} finally {thinking = false}}
-  const keepBot = () => store('bot.' + m.c, {k: m.k, o: m.o, b: m.b, players: m.players});
+  const keepBot = () => store('bot.' + m.c, {k: m.k, o: m.o, b: m.b, players: m.players, chat: m.chat});
   function saveBot() {const p = m.players, me = p.me || {s: 0, n: myName, j: 1}; m.players = {me: {...me, t: {...me.t, ...m.own}}, bot: p.bot || {s: 1, n: LEVELS[m.b], j: 1, t: {}}}; keepBot(); if (!m.made) {m.made = true; remember({c: m.c, k: m.k, o: m.o, b: m.b, s: m.s, n: LEVELS[m.b]}); history.replaceState(null, '', query('m=' + m.c))}}
   async function save() {if (m.b) return; m.bad = false; try {const f = m.f ??= await connect(), at = `${DC(m.c)}/players/${f.uid}`;
       if (!m.made) {const was = await f.get(DC(m.c) + '/meta'); if (!was) await f.set(DC(m.c) + '/meta', {g: 'duel', k: m.k, ...(m.o ? {o: m.o} : {}), uid: f.uid, n: myName, at: Date.now()}); await f.set(at, {s: 0, n: myName, j: Date.now(), t: {...m.own}}); m.made = true; remember({c: m.c, k: m.k, o: m.o, s: m.s, n: ''}); if (alive()) {history.replaceState(null, '', query('m=' + m.c)); listen()}}
@@ -146,9 +147,18 @@ async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assig
   function chat() {const f = m.f, at = `${DC(m.c)}/chat`, k = 'talk.' + m.c, t = talk({seat: m.s, game: m.k, vs: $('vs'), button: $('tk'), fx: {note}, names: () => merged().names[1 - m.s] || 'Your friend', here: () => merged().on[1 - m.s], seen: load(k, 0), saw: n => store(k, n),
       send: v => f.set(`${at}/${Date.now().toString(36)}${newCode()}`, {...v, uid: f.uid, s: m.s, t: NOW})});
     stops.push(t.stop, f.on(at, v => {if (alive()) t.take(v)}))}
+  /* bots talk too. Their chat stays on this phone with the rest of the match. The lines are in bot-talk.js */
+  let T = null, quiet = 0, nag, answer;
+  const bark = (when, ms) => {clearTimeout(answer); answer = setTimeout(() => {if (alive() && T) put({...line(m.b, when, tidy(m.chat), 1 - m.s), s: 1 - m.s})}, ms)};
+  function put(v) {m.chat = {...m.chat, [Date.now().toString(36) + newCode()]: {...v, t: Date.now()}}; if (m.made) keepBot(); T.take(m.chat)}
+  function botChat() {const k = 'talk.' + m.c; T = talk({seat: m.s, game: m.k, vs: $('vs'), button: $('tk'), fx: {note}, names: () => LEVELS[m.b], here: () => true, where: 'It\'s a bot. You can\'t hurt its feelings, but it\'ll try to hurt yours.', seen: load(k, 0), saw: n => store(k, n),
+      send: async v => {put({...v, s: m.s}); bark('back', 1500)}}); stops.push(T.stop, () => {clearTimeout(nag); clearTimeout(answer)}); T.take(m.chat); if (!m.made) bark('hi', 900)}
+  /* it always has something to say at the end, and about one time in three before that */
+  function heckle(g) {clearTimeout(nag); if (g.over) return bark(g.over.win === m.s ? 'lose' : g.over.win < 0 ? 'ha' : 'win', 1100); if (g.who !== m.s) return;
+    if (g.i && --quiet < 0 && Math.random() < .4) {quiet = 1; bark('ha', 350)} if (m.k !== 'hoops' && m.k !== 'derby') nag = setTimeout(() => {if (alive() && !document.hidden) bark('slow', 0)}, 40000)}
   function listen() {chat(); const f = m.f, me = `${DC(m.c)}/players/${f.uid}/on`; let up = false; m.here = v => {if (up) f.set(me, v).catch(() => {})};
     stops.push(f.on(DC(m.c) + '/players', v => {if (alive() && v) {m.players = v; sync()}}), f.up(u => {up = u; if (u && alive()) {f.gone(me, false); m.here(!document.hidden)}}))}
-  if (m.b && !m.players.bot) m.players = {bot: {s: 1, n: LEVELS[m.b], j: 1, t: {}}}; m.now = replay(G.rules, merged().turns, m.o); if (m.made) {remember({c: m.c, k: m.k, o: m.o, b: m.b, s: m.s, n: merged().names[1 - m.s]}); if (!m.b) listen()} sync(true)}
+  if (m.b && !m.players.bot) m.players = {bot: {s: 1, n: LEVELS[m.b], j: 1, t: {}}}; m.now = replay(G.rules, merged().turns, m.o); if (m.made) {remember({c: m.c, k: m.k, o: m.o, b: m.b, s: m.s, n: merged().names[1 - m.s]}); if (!m.b) listen()} if (m.b) botChat(); sync(true)}
 document.addEventListener('visibilitychange', () => M?.here?.(!document.hidden)); addEventListener('pagehide', () => M?.here?.(false));
 $('all').onclick = e => {if (!M && !location.search.match(/m=|new=/)) return; e.preventDefault(); go('')};
 route();

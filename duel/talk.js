@@ -31,7 +31,7 @@ const el = (t, p = {}, ...k) => {const n = Object.assign(document.createElement(
 export function tidy(all) {return Object.entries(all && typeof all === 'object' ? all : {}).map(([id, m]) => m && typeof m === 'object' && (m.s === 0 || m.s === 1) ? {id, s: m.s, t: +m.t || 0, e: Object.hasOwn(FACES, m.e) ? m.e : '', x: typeof m.x === 'string' ? m.x.slice(0, 120) : ''} : null).filter(m => m && (m.e || m.x)).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1))}
 export const words = m => m.e ? FACES[m.e][0] : m.x;
 
-/* o: send(message), seat, game, vs (the row with both names), button, names() , here() , seen (how many of theirs you've already been shown), saw(n), fx */
+/* o: where (a line to show in place of whether they're here), send(message), seat, game, vs (the row with both names), button, names() , here() , seen (how many of theirs you've already been shown), saw(n), fx */
 export function talk(o) {
   let log = [], shown = o.seen, first = true, line = [], playing = false, last = 0, off = false, tm;
   const pop = el('div', {className: 'pops'}), sheet = el('dialog', {id: 'talk', ariaLabel: 'Trash talk'}); pop.setAttribute('role', 'status'); o.vs.append(pop); document.body.append(sheet);
@@ -50,6 +50,6 @@ export function talk(o) {
   sheet.append(el('div', {className: 'hd'}, el('h2', {textContent: 'Talk shit'}), el('button', {type: 'button', className: 'shut', textContent: 'Close', onclick: () => sheet.close()})), where, old,
     el('div', {className: 'faces'}, ...Object.entries(FACES).map(([e, [t, s]]) => el('button', {type: 'button', innerHTML: s, ariaLabel: t, title: t, onclick: () => say({e})}))),
     ...Object.entries(LINES).flatMap(([t, a], i) => [el('h3', {textContent: t}), lines(i ? a : [...(ABOUT[o.game] || []), ...a])]));
-  o.button.hidden = false; document.body.classList.add('duel'); o.button.onclick = () => {where.textContent = o.here() ? `${o.names()} is here right now.` : `${o.names()} sees it next time they open the match.`; sheet.showModal(); past(); sheet.scrollTop = 0};
+  o.button.hidden = false; document.body.classList.add('duel'); o.button.onclick = () => {where.textContent = o.where ? o.where : o.here() ? `${o.names()} is here right now.` : `${o.names()} sees it next time they open the match.`; sheet.showModal(); past(); sheet.scrollTop = 0};
   document.addEventListener('visibilitychange', play);
   return {take, stop() {off = true; clearTimeout(tm); document.removeEventListener('visibilitychange', play); o.button.hidden = true; document.body.classList.remove('duel'); sheet.onclose = null; sheet.remove(); pop.remove()}}}
