@@ -26,7 +26,8 @@ const ABOUT = {
   pong: ['Your soup tastes like my cracker now.', 'You\'d miss the toilet from there too.'],
   sea: ['I sank your spoon. Cry about it.', 'Nothing down there but your self-esteem.'],
   hoops: ['You\'re building a house with all those bricks.', 'The hoop moved? So did my bowels.'],
-  derby: ['Were you swinging at a bee?', 'Three strikes and you still suck.']};
+  derby: ['Were you swinging at a bee?', 'Three strikes and you still suck.'],
+  pool: ['You scratch more than my dog\'s ass.', 'Try the holes. They\'re the ones with soup in them.']};
 const el = (t, p = {}, ...k) => {const n = Object.assign(document.createElement(t), p); n.append(...k.filter(Boolean)); return n};
 export function tidy(all) {return Object.entries(all && typeof all === 'object' ? all : {}).map(([id, m]) => m && typeof m === 'object' && (m.s === 0 || m.s === 1) ? {id, s: m.s, t: +m.t || 0, e: Object.hasOwn(FACES, m.e) ? m.e : '', x: typeof m.x === 'string' ? m.x.slice(0, 120) : ''} : null).filter(m => m && (m.e || m.x)).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1))}
 export const words = m => m.e ? FACES[m.e][0] : m.x;
