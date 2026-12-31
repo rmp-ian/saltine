@@ -1,9 +1,14 @@
 /* DUELING CRACKERS: everything the games share. Inviting, taking turns, holding matches, sending the text, rematches and the list of matches.
-   A game file gives: rules.start(), rules.play(state, seat, turn) and rules.over(state), plus mount() to draw it. A turn is a short string.
+   A game file gives: rules.start(options), rules.play(state, seat, turn) and rules.over(state), plus mount() to draw it. A turn is a short string.
    Nobody's browser is in charge. Each player saves only their own turns, and every browser replays them all to work out the board. */
 import {connect, newCode, WHO} from './net.js?v=1';
-import * as four from './four.js?v=1';
-const GAMES = {four: {name: 'Four in a Row', how: 'Get four of your crackers in a line, any direction.', did: 'dropped a cracker', go: 'Drop it', pick: 'Tap a column', ...four}};
+import * as four from './four.js?v=2';
+import * as pong from './pong-rules.js?v=1';
+const GAMES = {four: {name: 'Four in a Row', how: 'Get four of your crackers in a line, any direction.', did: 'dropped a cracker', go: 'Drop it', pick: 'Tap a column', ...four},
+  pong: {name: 'Soup Pong', how: 'Flick crackers into their soup. Clear every bowl to win.', ...pongFace()}};
+/* the 3D table is only fetched when someone plays Soup Pong */
+function pongFace() {const bowl = `<svg viewBox="-60 -46 120 92" aria-hidden="true"><path d="M-46 2h92q-4 38-30 38h-32q-26 0-30-38z" fill="#f3dfb4"/><ellipse cy="2" rx="46" ry="13" fill="#fffdf6"/><ellipse cy="3" rx="39" ry="9.5" fill="#d9431f"/><g transform="translate(6 -20) rotate(14) scale(.6)">${four.PIECE[0]}</g></svg>`;
+  return {rules: pong.rules, icon: four.icon, art: bowl, setup: {name: 'Bowls each', picks: [[6, '6 bowls'], [10, '10 bowls']], opts: pong.opts}, tell: pong.tell, load: async () => (await import('./pong.js?v=1')).mount}}
 
 const $ = i => document.getElementById(i), KEY = 'duel' + WHO + '.', clean = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const el = (t, p = {}, ...k) => {const n = Object.assign(document.createElement(t), p); n.append(...k.filter(x => x != null && x !== false)); return n};
@@ -24,12 +29,12 @@ const thud = p => {note(210, 0, .09, .5 * p, 'sine', 80); note(1900, 0, .025, .1
 const showSound = () => {$('snd').textContent = loud ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', loud)}; $('snd').onclick = () => {loud = !loud; store('sound', loud); showSound(); wake(); setTimeout(() => tune(520), 60)}; showSound();
 
 /* ---------- working out a match from everyone's turns ---------- */
-export function replay(rules, turns) {
+export function replay(rules, turns, o) {
   const wins = [0, 0]; let first = 0, r = 0;
-  for (;;) {let st = rules.start(), before = st, i = 0, who = first, over = null, d;
-    while (!over && (d = turns[who][r + '_' + i]) !== undefined) {const n = rules.play(st, who, d); if (!n) break; before = st; st = n; i++; who = 1 - who; over = rules.over(st)}
-    if (over) {if (over.win >= 0) wins[over.win]++; const next = over.win >= 0 ? 1 - over.win : who; if (turns[next][`${r + 1}_0`] !== undefined) {first = next; r++; continue} return {r, i, st, before, who, over, next, wins}}
-    return {r, i, st, before, who, over, next: -1, wins}}
+  for (;;) {let st = rules.start(o), before = st, i = 0, who = first, over = null, d, t;
+    while (!over && (d = turns[who][r + '_' + i]) !== undefined) {const n = rules.play(st, who, d); if (!n) break; before = st; st = n; t = d; i++; who = 1 - who; over = rules.over(st)}
+    if (over) {if (over.win >= 0) wins[over.win]++; const next = over.win >= 0 ? 1 - over.win : who; if (turns[next][`${r + 1}_0`] !== undefined) {first = next; r++; continue} return {r, i, st, before, d: t, who, over, next, wins}}
+    return {r, i, st, before, d: t, who, over, next: -1, wins}}
 }
 function gather(players) {const turns = [{}, {}], names = ['', ''], on = [false, false], at = [0, 0];
   for (const [, p] of Object.entries(players || {}).sort()) {if (!p || typeof p !== 'object' || p.s !== 0 && p.s !== 1) continue; if (p.t && typeof p.t === 'object') for (const k in p.t) turns[p.s][k] ??= String(p.t[k]).slice(0, 600); if (p.on === true) on[p.s] = true; if ((+p.j || 0) >= at[p.s] && clean(p.n)) {at[p.s] = +p.j || 0; names[p.s] = clean(p.n)}}
@@ -38,47 +43,52 @@ function gather(players) {const turns = [{}, {}], names = ['', ''], on = [false,
 /* ---------- getting around ---------- */
 const go = q => {history.pushState(null, '', query(q)); route()};
 addEventListener('popstate', () => route());
-function leave() {place++; stops.forEach(f => {try {f?.()} catch (e) {}}); stops = []; if (M?.here) M.here(false); M = null; document.title = 'Dueling Crackers | Saltine'}
-function show(...k) {$('main').replaceChildren(...k.filter(Boolean)); scrollTo(0, 0)}
+function leave() {place++; stops.forEach(f => {try {f?.()} catch (e) {}}); stops = []; if (M?.here) M.here(false); M?.B?.dispose?.(); M = null; document.title = 'Dueling Crackers | Saltine'}
+function show(...k) {$('main').classList.remove('over'); $('main').replaceChildren(...k.filter(Boolean)); scrollTo(0, 0)}
 function route() {leave(); const q = new URLSearchParams(location.search), c = (q.get('m') || '').toUpperCase(); if (c) return arrive(c); if (GAMES[q.get('new')]) return fresh(q.get('new')); home()}
 const panel = (title, text, ...k) => show(el('section', {className: 'card'}, el('h2', {textContent: title}), text && el('p', {textContent: text}), ...k));
 const row = (...b) => el('div', {className: 'row'}, ...b);
-function askName(title, text, label, done, ...more) {const i = el('input', {id: 'nm', maxLength: 14, value: myName, autocomplete: 'nickname', enterKeyHint: 'done', required: true}), err = el('p', {className: 'bad', role: 'alert'});
-  const f = el('form', {onsubmit: async e => {e.preventDefault(); const v = clean(i.value); if (!v) {err.textContent = 'Type a name first.'; i.focus(); return} myName = v; store('name', v); const b = f.querySelector('.y'); b.disabled = true; try {await done()} catch (x) {b.disabled = false; err.textContent = 'Couldn\'t reach the server. Check your connection and try again.'}}}, el('label', {}, 'Your name', i), err, row(el('button', {className: 'b y', textContent: label}), ...more)); panel(title, text, f)}
+function askName(title, text, label, done, extra, ...more) {const i = el('input', {id: 'nm', maxLength: 14, value: myName, autocomplete: 'nickname', enterKeyHint: 'done', required: true}), err = el('p', {className: 'bad', role: 'alert'});
+  const f = el('form', {onsubmit: async e => {e.preventDefault(); const v = clean(i.value); if (!v) {err.textContent = 'Type a name first.'; i.focus(); return} myName = v; store('name', v); const b = f.querySelector('.y'); b.disabled = true; try {await done()} catch (x) {b.disabled = false; err.textContent = 'Couldn\'t reach the server. Check your connection and try again.'}}}, el('label', {}, 'Your name', i), extra, err, row(el('button', {className: 'b y', textContent: label}), ...more)); panel(title, text, f)}
 const lost = again => panel('Can\'t reach the server', 'Check your connection. Your matches are safe.', row(btn('Try again', again, true), btn('Your matches', () => go(''))));
 
 /* ---------- the list ---------- */
 const DUEL = `<svg viewBox="0 0 360 150" aria-hidden="true"><g transform="translate(118 82) scale(1.35)"><g class="bob">${four.PIECE[0]}<path d="M-19-15l15 6M19-15l-15 6" stroke="#2b1608" stroke-width="4" stroke-linecap="round"/><circle cx="-10" cy="-4" r="4.6" fill="#2b1608"/><circle cx="10" cy="-4" r="4.6" fill="#2b1608"/><path d="M-9 13q9-8 18 0" fill="none" stroke="#7c1f1a" stroke-width="4" stroke-linecap="round"/></g></g><g transform="translate(242 82) scale(1.35)"><g class="bob b2">${four.PIECE[1]}<path d="M-19-15l15 6M19-15l-15 6" stroke="#2b1608" stroke-width="4.5" stroke-linecap="round"/><circle cx="-10" cy="-4" r="5.4" fill="#fff6e0"/><circle cx="10" cy="-4" r="5.4" fill="#fff6e0"/><circle cx="-11" cy="-4" r="3" fill="#2b1608"/><circle cx="9" cy="-4" r="3" fill="#2b1608"/><path d="M-9 13q9-8 18 0" fill="none" stroke="#2b1608" stroke-width="4" stroke-linecap="round"/></g></g><g stroke-linecap="round"><path d="M166 128L207 34" stroke="#7a4313" stroke-width="13"/><path d="M194 128L153 34" stroke="#7a4313" stroke-width="13"/><path d="M166 128L207 34" stroke="#d99a4a" stroke-width="8"/><path d="M194 128L153 34" stroke="#e9b468" stroke-width="8"/></g></svg>`;
 function home() {const mine = list(), here = place, rows = {}, box = el('div', {id: 'ms'});
   const top = el('header', {id: 'top', innerHTML: DUEL}, el('h1', {textContent: 'Dueling Crackers'}), el('p', {textContent: 'Take a turn, text it to a friend, get on with your day.'}));
-  const games = el('section', {}, el('h2', {textContent: mine.length ? 'New match' : 'Pick a game'}), ...Object.entries(GAMES).map(([k, g]) => el('button', {type: 'button', className: 'game', onclick: () => go('new=' + k)}, el('span', {className: 'two', innerHTML: g.icon(0) + g.icon(1)}), el('span', {}, el('b', {textContent: g.name}), el('small', {textContent: g.how})))), el('p', {className: 'fine', textContent: 'Cup pong, sea battle, hoops, home run and pool are on the way.'}));
+  const games = el('section', {}, el('h2', {textContent: mine.length ? 'New match' : 'Pick a game'}), ...Object.entries(GAMES).map(([k, g]) => el('button', {type: 'button', className: 'game', onclick: () => go('new=' + k)}, el('span', {className: g.art ? 'art' : 'two', innerHTML: g.art || g.icon(0) + g.icon(1)}), el('span', {}, el('b', {textContent: g.name}), el('small', {textContent: g.how})))), el('p', {className: 'fine', textContent: 'Sea battle, hoops, home run and pool are on the way.'}));
   const paint = () => {const order = {go: 0, new: 1, over: 2, wait: 3}; mine.sort((a, b) => (order[a.is] ?? 4) - (order[b.is] ?? 4)); box.replaceChildren(...mine.map(m => rows[m.c])); const n = mine.filter(m => m.is === 'go').length; document.title = (n ? `(${n}) ` : '') + 'Dueling Crackers | Saltine'};
   for (const m of mine) {const say = el('small', {textContent: 'Checking...'}), nm = el('b', {textContent: m.n || 'Waiting for a friend'}); m.say = say; m.nm = nm;
-    rows[m.c] = el('div', {className: 'm'}, el('button', {type: 'button', className: 'open', onclick: () => go('m=' + m.c)}, el('span', {className: 'one', innerHTML: GAMES[m.k].icon(m.s ? 0 : 1)}), el('span', {}, nm, say)), el('button', {type: 'button', className: 'x', textContent: '×', ariaLabel: `Remove the match with ${m.n || 'nobody yet'}`, onclick: e => {const b = e.target; if (b.textContent === '×') {b.textContent = 'Remove?'; setTimeout(() => b.textContent = '×', 3000); return} forget(m.c); mine.splice(mine.indexOf(m), 1); paint()}}))}
+    rows[m.c] = el('div', {className: 'm'}, el('button', {type: 'button', className: 'open', onclick: () => go('m=' + m.c)}, el('span', {className: 'one', innerHTML: GAMES[m.k].icon(m.s ? 0 : 1)}), el('span', {}, nm, el('em', {textContent: GAMES[m.k].name}), say)), el('button', {type: 'button', className: 'x', textContent: '×', ariaLabel: `Remove the match with ${m.n || 'nobody yet'}`, onclick: e => {const b = e.target; if (b.textContent === '×') {b.textContent = 'Remove?'; setTimeout(() => b.textContent = '×', 3000); return} forget(m.c); mine.splice(mine.indexOf(m), 1); paint()}}))}
   show(top, mine.length ? el('section', {}, el('h2', {textContent: 'Your matches'}), box) : null, games, el('p', {className: 'fine foot', innerHTML: '<a href="/report/?g=duel" target="_blank" rel="noopener">Report a bug</a>'})); paint(); if (!mine.length) return;
-  connect().then(f => {if (here !== place) return; for (const m of mine) stops.push(f.on(DC(m.c) + '/players', v => {if (here !== place) return; const {turns, names} = gather(v), g = replay(GAMES[m.k].rules, turns), them = names[1 - m.s], score = g.wins[0] + g.wins[1] ? `  ${g.wins[m.s]} to ${g.wins[1 - m.s]}` : '';
+  connect().then(f => {if (here !== place) return; for (const m of mine) stops.push(f.on(DC(m.c) + '/players', v => {if (here !== place) return; const {turns, names} = gather(v), g = replay(GAMES[m.k].rules, turns, m.o), them = names[1 - m.s], score = g.wins[0] + g.wins[1] ? `  ${g.wins[m.s]} to ${g.wins[1 - m.s]}` : '';
     if (them && them !== m.n) {m.n = them; store('matches', list().map(x => x.c === m.c ? {...x, n: them} : x)); m.nm.textContent = them}
     [m.is, m.say.textContent] = !them ? ['new', 'Nobody has joined yet'] : g.over ? g.next === m.s ? ['go', (g.over.win < 0 ? 'A draw.' : 'You lost.') + ' Rematch?' + score] : ['over', (g.over.win < 0 ? 'A draw.' : 'You won.') + score] : g.who === m.s ? ['go', 'Your turn' + score] : ['wait', 'Their turn' + score];
     rows[m.c].dataset.is = m.is; paint()}))}).catch(() => {if (here === place) mine.forEach(m => m.say.textContent = 'No connection')})}
 
 /* ---------- starting and joining ---------- */
-function fresh(k) {const start = () => table({k, c: newCode(), s: 0, made: false}); if (myName) return start(); askName(GAMES[k].name, 'You go first, then send your friend the link.', 'Start', start, btn('Back', () => go('')))}
+function fresh(k) {const G = GAMES[k], u = G.setup; let o = u?.opts(load('o.' + k)); const start = () => {if (u) store('o.' + k, o); table({k, o, c: newCode(), s: 0, made: false})}; if (myName && !u) return start();
+  const pick = u && el('fieldset', {}, el('legend', {textContent: u.name}), ...u.picks.map(([v, t]) => el('label', {className: 'pick'}, el('input', {type: 'radio', name: 'o', checked: v === o, onchange: () => {o = v}}), el('span', {textContent: t})))); askName(G.name, 'You go first, then send your friend the link.', 'Start', start, pick, btn('Back', () => go('')))}
 async function arrive(c) {const here = place; panel('Finding the match...'); let f, meta, guest, players; const again = () => {leave(); arrive(c)};
   try {f = await connect(); [meta, guest, players] = await Promise.all([f.get(DC(c) + '/meta'), f.get(DG(c)), f.get(DC(c) + '/players')])} catch (e) {if (here === place) lost(again); return} if (here !== place) return;
   if (!meta || meta.g !== 'duel' || !GAMES[meta.k]) return panel('No match here', 'The link may be missing a letter. You can start your own.', row(btn('Dueling Crackers', () => go(''), true)));
-  const k = meta.k, {names} = gather(players), host = names[0] || clean(meta.n) || 'Your friend', mine = players?.[f.uid]?.s, sit = s => table({k, c, s, made: true, f, players});
+  const k = meta.k, {names} = gather(players), host = names[0] || clean(meta.n) || 'Your friend', mine = players?.[f.uid]?.s, sit = s => table({k, o: meta.o, c, s, made: true, f, players});
   if (mine === 0 || mine === 1) return sit(mine); if (meta.uid === f.uid) return sit(0);
   const take = async s => {const me = {s, n: myName, j: Date.now()}; await f.set(`${DC(c)}/players/${f.uid}`, me); players = {...players, [f.uid]: me}; if (here === place) sit(s)};
   if (guest?.uid === f.uid) return take(1).catch(() => {if (here === place) lost(again)});
   /* a new phone, a cleared browser or a second device: ask which player they are */
   const who = () => {const other = names[1] || clean(guest?.n) || 'Player 2', as = (s, n) => btn('I\'m ' + n, async e => {e.target.disabled = true; myName = n; store('name', n); try {await take(s)} catch (x) {if (here === place) lost(again)}}); panel(guest ? `${host} vs ${other}` : `Are you ${host}?`, guest ? 'This match has its two players. If you\'re one of them on a new phone or browser, pick your name to carry on.' : 'Carry on with your match on this phone or browser.', row(as(0, host), guest && as(1, other)), row(btn(guest ? 'Neither, start my own' : 'No, go back', () => guest ? go('') : again())))};
   if (guest) return who();
-  askName(`${host} challenged you`, `${GAMES[k].name}. ${GAMES[k].how}`, 'Play', async () => {try {await f.set(DG(c), {uid: f.uid, n: myName, at: Date.now()})} catch (e) {guest = await f.get(DG(c)); if (!guest) throw e; if (guest.uid !== f.uid) return who()} await take(1)}, btn(`I'm ${host}`, who))}
+  askName(`${host} challenged you`, `${GAMES[k].name}. ${GAMES[k].how}`, 'Play', async () => {try {await f.set(DG(c), {uid: f.uid, n: myName, at: Date.now()})} catch (e) {guest = await f.get(DG(c)); if (!guest) throw e; if (guest.uid !== f.uid) return who()} await take(1)}, meta.o && GAMES[k].setup ? el('p', {textContent: GAMES[k].setup.picks.find(p => p[0] === GAMES[k].setup.opts(meta.o))[1] + ' each.'}) : null, btn(`I'm ${host}`, who))}
 
 /* ---------- the table ---------- */
-function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assign(m, {own: {}, shown: null, busy: false, bad: false, sent: ''}); const alive = () => here === place;
+async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assign(m, {own: {}, shown: null, busy: false, bad: false, sent: ''}); const alive = () => here === place;
   const tag = s => {const n = el('div', {className: 'who'}, el('span', {className: 'one', innerHTML: G.icon(s)}), el('b'), el('i')); return n}, tags = [tag(m.s), tag(1 - m.s)], score = el('div', {id: 'score'}), box = el('div', {id: 'board'}), say = el('p', {id: 'say', role: 'status'}), acts = el('div', {id: 'acts'});
-  show(el('div', {id: 'vs'}, tags[0], score, tags[1]), box, say, acts); const B = G.mount(box, {commit, thud}); m.B = B; m.players ??= {};
+  show(el('div', {id: 'vs'}, tags[0], score, tags[1]), box, say, acts); m.players ??= {}; let make = G.mount;
+  if (G.load) {say.textContent = 'Setting the table...'; $('main').classList.add('over'); try {make = await G.load()} catch (e) {if (alive()) lost(() => {leave(); m.made ? arrive(m.c) : fresh(m.k)}); return} if (!alive()) return}
+  /* a turn with several throws keeps them on this phone until it's finished, so a refresh isn't a second try */
+  const dk = 'half.' + m.c, slot = () => (m.view ? m.now.r + 1 + '_0' : m.now.r + '_' + m.now.i), half = {get: () => {const d = load(dk); return d?.at === slot() ? d.d : ''}, set: d => store(dk, {at: slot(), d})};
+  const B = make(box, {commit, thud, fx: {thud, tune, note}, draft: half}); m.B = B;
   const merged = () => {const o = gather(m.players); for (const k in m.own) o.turns[m.s][k] ??= m.own[k]; o.names[m.s] ||= myName; return o}, link = () => location.origin + query('m=' + m.c);
   B.onaim = () => {if (!m.busy) paint()};
 
@@ -88,31 +98,32 @@ function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assign(m, {
     const send = (label, words) => {const again = m.sent === mark, B = btn(again ? 'Send it again' : label, () => share(B, words, mark), !again && !on[1 - m.s]); return B};
     if (m.bad) {s = 'That turn didn\'t save. Check your connection.'; b.push(btn('Try again', save, true))}
     else if (m.busy) s = '';
+    else if (my && !G.go) s = B.say();
     else if (my) {const a = B.aim; s = a >= 0 ? '' : m.view || !g.i ? 'You go first. ' + G.pick + '.' : `Your turn. ${G.pick}.`; b.push(Object.assign(btn(G.go, () => B.go(), true), {disabled: a < 0}))}
     else if (g.over) {const w = g.over.win; s = w < 0 ? 'A draw. Nobody gets the crumbs.' : w === m.s ? `You beat ${T}!` : `${T} got you.`;
-      if (g.next === m.s) b.push(btn('Rematch, you go first', () => {m.view = true; B.set(G.rules.start()); B.turn(true, m.s); paint()}, true)); else {s += on[1 - m.s] ? ` ${T} goes first if you play again.` : ' Let them know.'; b.push(send(`Send it to ${T}`, w === m.s ? `I got you in ${G.name}. Rematch?` : `That's a draw in ${G.name}. Rematch?`))}}
-    else if (!them) {s = m.sent === mark ? 'Sent. This match will be here when they\'ve played.' : 'Now send it to a friend. They play on any phone or computer.'; b.push(send('Send the challenge', `${names[m.s]} challenged you to ${G.name}. Your move.`))}
-    else {s = on[1 - m.s] ? `${them} is here. Waiting for their move.` : m.sent === mark ? `Sent. Waiting for ${them}.` : `${them} won't know until you send it.`; b.push(send(`Send it to ${them}`, `I ${G.did} in ${G.name}. Your turn, ${them}.`))}
+      if (g.next === m.s) b.push(btn('Rematch, you go first', () => {m.view = true; B.set(G.rules.start(m.o)); B.turn(true, m.s); paint()}, true)); else {s += on[1 - m.s] ? ' They start the rematch.' : ' Let them know.'; b.push(send(`Send it to ${T}`, w === m.s ? `I got you in ${G.name}. Rematch?` : `That's a draw in ${G.name}. Rematch?`))}}
+    else if (!them) {s = m.sent === mark ? 'Sent. The match waits right here.' : 'Now send it to a friend, on any phone.'; b.push(send('Send the challenge', `${names[m.s]} challenged you to ${G.name}. Your move.`))}
+    else {s = on[1 - m.s] ? `${them} is here. Waiting for their move.` : m.sent === mark ? `Sent. Waiting for ${them}.` : `${them} won't know until you send it.`; b.push(send(`Send it to ${them}`, G.tell ? G.tell(g.st, them) : `I ${G.did} in ${G.name}. Your turn, ${them}.`))}
     say.textContent = s; say.hidden = !s; const keep = document.activeElement?.closest?.('#acts') && acts.contains(document.activeElement); if (!my && m.sent === mark) b.push(btn('All matches', () => go(''))); acts.replaceChildren(...b.filter(Boolean)); if (keep) acts.firstChild?.focus({preventScroll: true})}
 
   function share(b, words, mark) {const u = link(), done = () => {if (!alive()) return; m.sent = mark; paint()}; if (navigator.share && matchMedia('(pointer:coarse)').matches) return void navigator.share({title: 'Dueling Crackers', text: words, url: u}).then(done).catch(() => {});
     (navigator.clipboard?.writeText(words + ' ' + u) || Promise.reject()).then(() => {done(); say.hidden = false; say.textContent = 'Copied. Paste it to them.'}).catch(() => {const i = el('input', {readOnly: true, value: words + ' ' + u, ariaLabel: 'Message to send'}); acts.prepend(i); i.focus(); i.select(); say.hidden = false; say.textContent = 'Copy this and send it.'})}
 
   /* catch the board up with the turns. The other player's latest move is played out so you see it. */
-  async function sync(quiet) {const o = merged(), g = replay(G.rules, o.turns), id = g.r + '_' + g.i, old = m.shown; if (o.names[1 - m.s] && m.made) remember({c: m.c, k: m.k, s: m.s, n: o.names[1 - m.s]}); m.now = g;
+  async function sync(quiet) {const o = merged(), g = replay(G.rules, o.turns, m.o), id = g.r + '_' + g.i, old = m.shown; if (o.names[1 - m.s] && m.made) remember({c: m.c, k: m.k, o: m.o, s: m.s, n: o.names[1 - m.s]}); m.now = g;
     if (id === old) return m.busy || paint(); if (old && m.view && g.r === m.viewR) return; m.shown = id; m.view = false; const mine = g.i > 0 && (g.over ? g.who !== m.s : g.who !== m.s), t = m.turn = (m.turn || 0) + 1;
-    const settled = () => {if (!alive() || t !== m.turn) return; m.busy = false; if (g.over) {B.win(g.over.cells); if (!quiet || !old) g.over.win === m.s ? tune(523, 659, 784, 1047) : g.over.win < 0 ? tune(440, 440) : tune(392, 330, 262)} B.turn(!g.over && g.who === m.s, m.s); paint()};
-    B.turn(false, m.s); if (!g.i || !old && mine) {B.set(g.st); return settled()}
-    m.busy = true; if (!old) {B.set(g.before); paint(); await new Promise(r => setTimeout(r, 650)); if (!alive() || t !== m.turn) return} else paint(); if (!mine && old) tune(660); await B.fall(g.st); settled()}
+    const settled = () => {if (!alive() || t !== m.turn) return; m.busy = false; if (g.over) {B.win(g.over.cells, g.over.win === m.s); if (!quiet || !old) g.over.win === m.s ? tune(523, 659, 784, 1047) : g.over.win < 0 ? tune(440, 440) : tune(392, 330, 262)} B.turn(!g.over && g.who === m.s, m.s); paint()};
+    B.turn(false, m.s); acts.replaceChildren(); if (!g.i || !old && mine) {B.set(g.st); return settled()}
+    m.busy = true; if (!old) {B.set(g.before, 1 - m.s); paint(); await new Promise(r => setTimeout(r, 650)); if (!alive() || t !== m.turn) return} else paint(); if (!mine && old) tune(660); await B.fall(g.st, {by: g.i ? 1 - g.who : m.s, before: g.before, d: g.d, name: o.names[1 - m.s] || 'Friend'}); if (alive() && t === m.turn && G.load) B.set(g.st); settled()}
 
   function commit(d) {const r = m.view ? m.now.r + 1 : m.now.r, i = m.view ? 0 : m.now.i; m.own[r + '_' + i] = d; m.view = false; sync(); save()}
   async function save() {m.bad = false; try {const f = m.f ??= await connect(), at = `${DC(m.c)}/players/${f.uid}`;
-      if (!m.made) {const was = await f.get(DC(m.c) + '/meta'); if (!was) await f.set(DC(m.c) + '/meta', {g: 'duel', k: m.k, uid: f.uid, n: myName, at: Date.now()}); await f.set(at, {s: 0, n: myName, j: Date.now(), t: {...m.own}}); m.made = true; remember({c: m.c, k: m.k, s: m.s, n: ''}); if (alive()) {history.replaceState(null, '', query('m=' + m.c)); listen()}}
+      if (!m.made) {const was = await f.get(DC(m.c) + '/meta'); if (!was) await f.set(DC(m.c) + '/meta', {g: 'duel', k: m.k, ...(m.o ? {o: m.o} : {}), uid: f.uid, n: myName, at: Date.now()}); await f.set(at, {s: 0, n: myName, j: Date.now(), t: {...m.own}}); m.made = true; remember({c: m.c, k: m.k, o: m.o, s: m.s, n: ''}); if (alive()) {history.replaceState(null, '', query('m=' + m.c)); listen()}}
       else for (const k in m.own) if (m.players?.[f.uid]?.t?.[k] === undefined) await f.set(`${at}/t/${k}`, m.own[k])}
     catch (e) {m.bad = true} if (alive() && !m.busy) paint()}
   function listen() {const f = m.f, me = `${DC(m.c)}/players/${f.uid}/on`; let up = false; m.here = v => {if (up) f.set(me, v).catch(() => {})};
     stops.push(f.on(DC(m.c) + '/players', v => {if (alive() && v) {m.players = v; sync()}}), f.up(u => {up = u; if (u && alive()) {f.gone(me, false); m.here(!document.hidden)}}))}
-  m.now = replay(G.rules, merged().turns); if (m.made) {remember({c: m.c, k: m.k, s: m.s, n: merged().names[1 - m.s]}); listen()} sync(true)}
+  m.now = replay(G.rules, merged().turns, m.o); if (m.made) {remember({c: m.c, k: m.k, o: m.o, s: m.s, n: merged().names[1 - m.s]}); listen()} sync(true)}
 document.addEventListener('visibilitychange', () => M?.here?.(!document.hidden)); addEventListener('pagehide', () => M?.here?.(false));
 $('all').onclick = e => {if (!M && !location.search.match(/m=|new=/)) return; e.preventDefault(); go('')};
 route();
