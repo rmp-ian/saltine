@@ -4,11 +4,13 @@
 import {connect, newCode, WHO} from './net.js?v=1';
 import * as four from './four.js?v=2';
 import * as pong from './pong-rules.js?v=1';
+import * as sea from './sea.js?v=1';
 const GAMES = {four: {name: 'Four in a Row', how: 'Get four of your crackers in a line, any direction.', did: 'dropped a cracker', go: 'Drop it', pick: 'Tap a column', ...four},
-  pong: {name: 'Soup Pong', how: 'Flick crackers into their soup. Clear every bowl to win.', ...pongFace()}};
+  pong: {name: 'Soup Pong', how: 'Flick crackers into their soup. Clear every bowl to win.', ...pongFace()},
+  sea: {name: 'Soup Battle', how: 'Hide your fleet in the soup. Sink theirs with crackers.', first: 'Hide your fleet, then send your friend the link.', icon: four.icon, ...sea}};
 /* the 3D table is only fetched when someone plays Soup Pong */
 function pongFace() {const bowl = `<svg viewBox="-60 -46 120 92" aria-hidden="true"><path d="M-46 2h92q-4 38-30 38h-32q-26 0-30-38z" fill="#f3dfb4"/><ellipse cy="2" rx="46" ry="13" fill="#fffdf6"/><ellipse cy="3" rx="39" ry="9.5" fill="#d9431f"/><g transform="translate(6 -20) rotate(14) scale(.6)">${four.PIECE[0]}</g></svg>`;
-  return {rules: pong.rules, icon: four.icon, art: bowl, setup: {name: 'Bowls each', picks: [[6, '6 bowls'], [10, '10 bowls']], opts: pong.opts}, tell: pong.tell, load: async () => (await import('./pong.js?v=1')).mount}}
+  return {rules: pong.rules, icon: four.icon, art: bowl, setup: {name: 'Bowls each', picks: [[6, '6 bowls'], [10, '10 bowls']], opts: pong.opts, say: o => pong.opts(o) + ' bowls each.'}, tell: pong.tell, load: async () => (await import('./pong.js?v=1')).mount}}
 
 const $ = i => document.getElementById(i), KEY = 'duel' + WHO + '.', clean = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const el = (t, p = {}, ...k) => {const n = Object.assign(document.createElement(t), p); n.append(...k.filter(x => x != null && x !== false)); return n};
@@ -44,7 +46,7 @@ function gather(players) {const turns = [{}, {}], names = ['', ''], on = [false,
 const go = q => {history.pushState(null, '', query(q)); route()};
 addEventListener('popstate', () => route());
 function leave() {place++; stops.forEach(f => {try {f?.()} catch (e) {}}); stops = []; if (M?.here) M.here(false); M?.B?.dispose?.(); M = null; document.title = 'Dueling Crackers | Saltine'}
-function show(...k) {$('main').classList.remove('over'); $('main').replaceChildren(...k.filter(Boolean)); scrollTo(0, 0)}
+function show(...k) {$('main').classList.remove('over', 'sea', 'solo'); $('main').replaceChildren(...k.filter(Boolean)); scrollTo(0, 0)}
 function route() {leave(); const q = new URLSearchParams(location.search), c = (q.get('m') || '').toUpperCase(); if (c) return arrive(c); if (GAMES[q.get('new')]) return fresh(q.get('new')); home()}
 const panel = (title, text, ...k) => show(el('section', {className: 'card'}, el('h2', {textContent: title}), text && el('p', {textContent: text}), ...k));
 const row = (...b) => el('div', {className: 'row'}, ...b);
@@ -56,7 +58,7 @@ const lost = again => panel('Can\'t reach the server', 'Check your connection. Y
 const DUEL = `<svg viewBox="0 0 360 150" aria-hidden="true"><g transform="translate(118 82) scale(1.35)"><g class="bob">${four.PIECE[0]}<path d="M-19-15l15 6M19-15l-15 6" stroke="#2b1608" stroke-width="4" stroke-linecap="round"/><circle cx="-10" cy="-4" r="4.6" fill="#2b1608"/><circle cx="10" cy="-4" r="4.6" fill="#2b1608"/><path d="M-9 13q9-8 18 0" fill="none" stroke="#7c1f1a" stroke-width="4" stroke-linecap="round"/></g></g><g transform="translate(242 82) scale(1.35)"><g class="bob b2">${four.PIECE[1]}<path d="M-19-15l15 6M19-15l-15 6" stroke="#2b1608" stroke-width="4.5" stroke-linecap="round"/><circle cx="-10" cy="-4" r="5.4" fill="#fff6e0"/><circle cx="10" cy="-4" r="5.4" fill="#fff6e0"/><circle cx="-11" cy="-4" r="3" fill="#2b1608"/><circle cx="9" cy="-4" r="3" fill="#2b1608"/><path d="M-9 13q9-8 18 0" fill="none" stroke="#2b1608" stroke-width="4" stroke-linecap="round"/></g></g><g stroke-linecap="round"><path d="M166 128L207 34" stroke="#7a4313" stroke-width="13"/><path d="M194 128L153 34" stroke="#7a4313" stroke-width="13"/><path d="M166 128L207 34" stroke="#d99a4a" stroke-width="8"/><path d="M194 128L153 34" stroke="#e9b468" stroke-width="8"/></g></svg>`;
 function home() {const mine = list(), here = place, rows = {}, box = el('div', {id: 'ms'});
   const top = el('header', {id: 'top', innerHTML: DUEL}, el('h1', {textContent: 'Dueling Crackers'}), el('p', {textContent: 'Take a turn, text it to a friend, get on with your day.'}));
-  const games = el('section', {}, el('h2', {textContent: mine.length ? 'New match' : 'Pick a game'}), ...Object.entries(GAMES).map(([k, g]) => el('button', {type: 'button', className: 'game', onclick: () => go('new=' + k)}, el('span', {className: g.art ? 'art' : 'two', innerHTML: g.art || g.icon(0) + g.icon(1)}), el('span', {}, el('b', {textContent: g.name}), el('small', {textContent: g.how})))), el('p', {className: 'fine', textContent: 'Sea battle, hoops, home run and pool are on the way.'}));
+  const games = el('section', {}, el('h2', {textContent: mine.length ? 'New match' : 'Pick a game'}), ...Object.entries(GAMES).map(([k, g]) => el('button', {type: 'button', className: 'game', onclick: () => go('new=' + k)}, el('span', {className: g.art ? 'art' : 'two', innerHTML: g.art || g.icon(0) + g.icon(1)}), el('span', {}, el('b', {textContent: g.name}), el('small', {textContent: g.how})))), el('p', {className: 'fine', textContent: 'Hoops, home run and pool are on the way.'}));
   const paint = () => {const order = {go: 0, new: 1, over: 2, wait: 3}; mine.sort((a, b) => (order[a.is] ?? 4) - (order[b.is] ?? 4)); box.replaceChildren(...mine.map(m => rows[m.c])); const n = mine.filter(m => m.is === 'go').length; document.title = (n ? `(${n}) ` : '') + 'Dueling Crackers | Saltine'};
   for (const m of mine) {const say = el('small', {textContent: 'Checking...'}), nm = el('b', {textContent: m.n || 'Waiting for a friend'}); m.say = say; m.nm = nm;
     rows[m.c] = el('div', {className: 'm'}, el('button', {type: 'button', className: 'open', onclick: () => go('m=' + m.c)}, el('span', {className: 'one', innerHTML: GAMES[m.k].icon(m.s ? 0 : 1)}), el('span', {}, nm, el('em', {textContent: GAMES[m.k].name}), say)), el('button', {type: 'button', className: 'x', textContent: '×', ariaLabel: `Remove the match with ${m.n || 'nobody yet'}`, onclick: e => {const b = e.target; if (b.textContent === '×') {b.textContent = 'Remove?'; setTimeout(() => b.textContent = '×', 3000); return} forget(m.c); mine.splice(mine.indexOf(m), 1); paint()}}))}
@@ -68,7 +70,7 @@ function home() {const mine = list(), here = place, rows = {}, box = el('div', {
 
 /* ---------- starting and joining ---------- */
 function fresh(k) {const G = GAMES[k], u = G.setup; let o = u?.opts(load('o.' + k)); const start = () => {if (u) store('o.' + k, o); table({k, o, c: newCode(), s: 0, made: false})}; if (myName && !u) return start();
-  const pick = u && el('fieldset', {}, el('legend', {textContent: u.name}), ...u.picks.map(([v, t]) => el('label', {className: 'pick'}, el('input', {type: 'radio', name: 'o', checked: v === o, onchange: () => {o = v}}), el('span', {textContent: t})))); askName(G.name, 'You go first, then send your friend the link.', 'Start', start, pick, btn('Back', () => go('')))}
+  const pick = u && el('fieldset', {}, el('legend', {textContent: u.name}), ...u.picks.map(([v, t]) => el('label', {className: 'pick'}, el('input', {type: 'radio', name: 'o', checked: v === o, onchange: () => {o = v}}), el('span', {textContent: t})))); askName(G.name, G.first || 'You go first, then send your friend the link.', 'Start', start, pick, btn('Back', () => go('')))}
 async function arrive(c) {const here = place; panel('Finding the match...'); let f, meta, guest, players; const again = () => {leave(); arrive(c)};
   try {f = await connect(); [meta, guest, players] = await Promise.all([f.get(DC(c) + '/meta'), f.get(DG(c)), f.get(DC(c) + '/players')])} catch (e) {if (here === place) lost(again); return} if (here !== place) return;
   if (!meta || meta.g !== 'duel' || !GAMES[meta.k]) return panel('No match here', 'The link may be missing a letter. You can start your own.', row(btn('Dueling Crackers', () => go(''), true)));
@@ -79,7 +81,7 @@ async function arrive(c) {const here = place; panel('Finding the match...'); let
   /* a new phone, a cleared browser or a second device: ask which player they are */
   const who = () => {const other = names[1] || clean(guest?.n) || 'Player 2', as = (s, n) => btn('I\'m ' + n, async e => {e.target.disabled = true; myName = n; store('name', n); try {await take(s)} catch (x) {if (here === place) lost(again)}}); panel(guest ? `${host} vs ${other}` : `Are you ${host}?`, guest ? 'This match has its two players. If you\'re one of them on a new phone or browser, pick your name to carry on.' : 'Carry on with your match on this phone or browser.', row(as(0, host), guest && as(1, other)), row(btn(guest ? 'Neither, start my own' : 'No, go back', () => guest ? go('') : again())))};
   if (guest) return who();
-  askName(`${host} challenged you`, `${GAMES[k].name}. ${GAMES[k].how}`, 'Play', async () => {try {await f.set(DG(c), {uid: f.uid, n: myName, at: Date.now()})} catch (e) {guest = await f.get(DG(c)); if (!guest) throw e; if (guest.uid !== f.uid) return who()} await take(1)}, meta.o && GAMES[k].setup ? el('p', {textContent: GAMES[k].setup.picks.find(p => p[0] === GAMES[k].setup.opts(meta.o))[1] + ' each.'}) : null, btn(`I'm ${host}`, who))}
+  askName(`${host} challenged you`, `${GAMES[k].name}. ${GAMES[k].how}`, 'Play', async () => {try {await f.set(DG(c), {uid: f.uid, n: myName, at: Date.now()})} catch (e) {guest = await f.get(DG(c)); if (!guest) throw e; if (guest.uid !== f.uid) return who()} await take(1)}, meta.o && GAMES[k].setup ? el('p', {textContent: GAMES[k].setup.say(meta.o)}) : null, btn(`I'm ${host}`, who))}
 
 /* ---------- the table ---------- */
 async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assign(m, {own: {}, shown: null, busy: false, bad: false, sent: ''}); const alive = () => here === place;
@@ -98,6 +100,7 @@ async function table(m) {const here = place, G = GAMES[m.k]; M = m; Object.assig
     const send = (label, words) => {const again = m.sent === mark, B = btn(again ? 'Send it again' : label, () => share(B, words, mark), !again && !on[1 - m.s]); return B};
     if (m.bad) {s = 'That turn didn\'t save. Check your connection.'; b.push(btn('Try again', save, true))}
     else if (m.busy) s = '';
+    else if (my && B.buttons) {s = B.say(); b.push(...B.buttons().map(([t, f, main, off]) => Object.assign(btn(t, f, main), {disabled: !!off})))}
     else if (my && !G.go) s = B.say();
     else if (my) {const a = B.aim; s = a >= 0 ? '' : m.view || !g.i ? 'You go first. ' + G.pick + '.' : `Your turn. ${G.pick}.`; b.push(Object.assign(btn(G.go, () => B.go(), true), {disabled: a < 0}))}
     else if (g.over) {const w = g.over.win; s = w < 0 ? 'A draw. Nobody gets the crumbs.' : w === m.s ? `You beat ${T}!` : `${T} got you.`;

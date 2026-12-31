@@ -9,7 +9,7 @@ Free browser games. Every folder is one page, and its name is its address: `roul
 | `shoot/` | Can You Even Shoot? Exported from Godot, computers only |
 | `pachinko/` | Ragdoll Pachinko, solo and two-player |
 | `ants/` | Ants! Uses the 3D library in `soup/` |
-| `duel/` | Dueling Crackers: Four in a Row and Soup Pong, played by text. Soup Pong uses the 3D library in `soup/` |
+| `duel/` | Dueling Crackers: Four in a Row, Soup Pong and Soup Battle, played by text. Soup Pong uses the 3D library in `soup/` |
 | `freezer/` | Freezer Burn. Uses the 3D library in `soup/`. |
 | `soup/` | Soup or Bust, solo and three-round challenges |
 | `report/` | The bug report form every game shares |
