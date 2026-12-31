@@ -6,7 +6,7 @@ const A=typeof module!=='undefined'?require('./rules.js'):root.ANTS;
 const VS={full:6,                                        /* size of the attack meter */
   pips:{cannon:1,crowd:1,jam:1,pepper:1,rush:2,gate:2,nest:2,giant:2,jackpot:3},   /* what each crate adds */
   start:.8,double:30,late:82,rush:15,                    /* strength of the normal ants, seconds for them to double, and after 'late' seconds they double every 'rush' */
-  wave:17,save:1.3,quick:1.7,early:.3};                              /* size of an attack, how much saving up pays (1 would be nothing), how fast sent ants run, how weak a wave is at the very start (full strength from 1:00) */
+  wave:17,save:1.3,quick:1.75,early:.3};                              /* size of an attack, how much saving up pays (1 would be nothing), how fast sent ants run, how weak a wave is at the very start (full strength from 1:00) */
 const small=['cannon','cannon','crowd','jam','pepper'],big=['jackpot','rush','gate','nest','giant','rush'];
 function arena(seed){const R=A.rng(seed),L=l=>{const o=[];for(let i=0;i<40;i++){let k;do k=l[Math.floor(R()*l.length)];while(l===big&&k===o[i-1]);o.push(k)}return o},sides=[L(small),L(big)];sides[0][0]='cannon';if(R()<.5)sides.reverse();
   const shape=[];let v=1;for(let t=0;t<400;){const d=3+R()*5,q=R();v=q<.2&&t>8?.4:q<.38&&t>14?1.5:.85+R()*.4;for(let i=0;i<d*2;i++)shape.push(v);t+=d}
