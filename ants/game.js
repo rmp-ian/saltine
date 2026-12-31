@@ -1,5 +1,5 @@
 /* ANTS!: hands, sound and screens. Rules are in rules.js, drawing is in look.js, difficulty is in levels.js. */
-import {Look, PLACES, spot} from './look.js?v=5';
+import {Look, PLACES, spot} from './look.js?v=6';
 import {versus} from './vs.js?v=5';
 const {SPEC, ROAD, level, isRoad, start} = window.ANTS, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save = Object.assign({top: 1, stars: {}, mute: false, runs: 0}, (() => {try {return JSON.parse(localStorage.getItem('ants.v1')) || {}} catch (e) {return {}}})()), keep = () => {try {localStorage.setItem('ants.v1', JSON.stringify(save))} catch (e) {}};
