@@ -25,7 +25,7 @@ details{margin-top:20px;font-size:15px;color:#7a5532}summary{cursor:pointer;widt
 <script>
 /* One bug form for every game. A game opens /report/?g=<key>&v=<build>&x=<what was happening>.
    New game: add one line here. Reports go to "reports" in Firebase, where the rules let anyone add one and nobody read them. */
-const GAMES={pachinko:'Ragdoll Pachinko',shoot:'Can You Even Shoot?',roulette:'American Roulette',soup:'Soup or Bust',ants:'Ants!',freezer:'Freezer Burn',cracking:'Cracking Point',site:'The Saltine site'};
+const GAMES={pachinko:'Ragdoll Pachinko',shoot:'Can You Even Shoot?',roulette:'American Roulette',soup:'Soup or Bust',ants:'Ants!',freezer:'Freezer Burn',cracking:'Cracking Point',duel:'Dueling Crackers',site:'The Saltine site'};
 const DB=window.REPORT_DB||'https://eastlin-roulette-default-rtdb.firebaseio.com/reports/';
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),from=GAMES[q.get('g')]?q.get('g'):'';
 if(!from)$('g').add(new Option('Pick one',''));for(const k in GAMES)$('g').add(new Option(GAMES[k],k));$('g').value=from;
