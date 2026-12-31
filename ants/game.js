@@ -1,6 +1,6 @@
 /* ANTS!: hands, sound and screens. Rules are in rules.js, drawing is in look.js, difficulty is in levels.js. */
 import {Look, PLACES, spot} from './look.js?v=3';
-import {versus} from './vs.js?v=2';
+import {versus} from './vs.js?v=3';
 const {SPEC, ROAD, level, isRoad, start} = window.ANTS, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save = Object.assign({top: 1, stars: {}, mute: false, runs: 0}, (() => {try {return JSON.parse(localStorage.getItem('ants.v1')) || {}} catch (e) {return {}}})()), keep = () => {try {localStorage.setItem('ants.v1', JSON.stringify(save))} catch (e) {}};
 let look; try {look = new Look($('c'))} catch (e) {$('card').innerHTML = '<h2>This browser can\'t draw it</h2><p>Ants! needs 3D graphics (WebGL), and they\'re off or missing here. Try another browser.</p>'; throw e}
