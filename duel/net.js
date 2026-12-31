@@ -2,6 +2,7 @@
    rooms/DC<code>/meta          who started it and which game (can only be written once)
    rooms/DG<code>/meta          who took the second seat (can only be written once, so two people can't both get it)
    rooms/DC<code>/players/<uid> that person's seat, name and turns. You can only write your own.
+   rooms/DC<code>/chat/<id>     trash talk (talk.js). Anyone in the match can add, nobody can change what's there
    These settings are meant to be public. */
 const FB = {apiKey: 'AIzaSyDyRaCnNSoie7FF62-KmFIjrozEXEa3_s0', authDomain: 'eastlin-roulette.firebaseapp.com', databaseURL: 'https://eastlin-roulette-default-rtdb.firebaseio.com', projectId: 'eastlin-roulette', storageBucket: 'eastlin-roulette.firebasestorage.app', messagingSenderId: '967692604618', appId: '1:967692604618:web:2180048ed8a7f0f9571033'};
 /* ?p=2 is a second person in the same browser, for testing alone */
@@ -23,4 +24,6 @@ async function open() {
     gone: (p, v) => D.onDisconnect(R(p)).set(v),
     up: cb => D.onValue(R('.info/connected'), s => cb(!!s.val()))};
 }
+/* the server's clock, so two phones agree on what was said first */
+export const NOW = {'.sv': 'timestamp'};
 export const newCode = () => [...crypto.getRandomValues(new Uint32Array(6))].map(x => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');

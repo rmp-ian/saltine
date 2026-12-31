@@ -4,7 +4,7 @@ Free browser games. Every folder is one page, and its name is its address: `roul
 
 | Path | What it is |
 |---|---|
-| `index.html` | Front page: the cracker, the game shelf, the trophy shelf |
+| `index.html` | Front page: the cracker, three sections of games (Dueling Crackers, Shitty Mobile Game Remakes, Saltine Originals), the trophy shelf |
 | `roulette/` | American Roulette |
 | `shoot/` | Can You Even Shoot? Exported from Godot, computers only |
 | `pachinko/` | Ragdoll Pachinko, solo and two-player |
@@ -19,7 +19,7 @@ Free browser games. Every folder is one page, and its name is its address: `roul
 ## Working on it
 
 - Pushing to `main` updates the live site within a few minutes.
-- **To add a game:** put it in its own folder with an `index.html`, add it to the shelf in the root `index.html`, and add a line to `GAMES` in `report/index.html` so it can link to `/report/?g=<key>`.
+- **To add a game:** put it in its own folder with an `index.html`, add it to its section in the root `index.html` (remakes of mobile ads in `#shitty`, two-player text games as a row in `#duels`, everything else in `#ours`), and add a line to `GAMES` in `report/index.html` so it can link to `/report/?g=<key>`.
 - **To award a trophy:** load `/trophies.js` and call `SaltineTrophies.add(id)`. Trophies are saved on the player's own device.
 - **Pachinko:** raise the `?v=` number in `pachinko/index.html` when a script changes, or browsers keep the old one.
 - **Can You Even Shoot?:** don't edit `shoot/` by hand. It's replaced by each new export.
