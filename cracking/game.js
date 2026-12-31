@@ -1,5 +1,5 @@
 /* CRACKING POINT: hands, sound and screens. Rules are in rules.js, drawing is in look.js. */
-import {Look, bayX} from './look.js?v=3';
+import {Look, bayX} from './look.js?v=5';
 const {Game, SPEC, clamp} = window.CRACKING, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'cracking.v2', TRY = /[?&]try/.test(location.search);
 const disk = {game: null, mute: false, learned: {}}; try {Object.assign(disk, JSON.parse(localStorage.getItem(KEY)) || {})} catch (e) {}
 const keep = () => {try {localStorage.setItem(KEY, JSON.stringify(disk))} catch (e) {}}, store = () => {if (G && !TRY) {disk.game = G.save(); keep()}};
@@ -13,7 +13,7 @@ const CRACKER = ['Saltine', 'Cheese', 'Rye'], AREA = [
   {tab: 'Ovens', name: 'Ovens', tip: 'Tap a tray when its marker is in the green.', spot: 'Another oven', left: 'oven', speed: 'Hotter ovens', auto: 'Oven robots', pile: 'Dough waiting'},
   {tab: 'Packing', name: 'Packing', tip: 'Same four swipes every box. Go fast.', spot: 'Another table', left: 'table', speed: 'Bigger boxes', auto: 'Folding robots', pile: 'Crackers waiting'},
   {tab: 'Trucks', name: 'Truck stop', tip: 'Hold a truck to fill it. Let go in the green.', spot: 'Another bay', left: 'bay', speed: 'Faster loading', auto: 'Hire loaders', pile: 'Boxes stacked'},
-  {tab: 'Docks', name: 'Docks', tip: 'Tap to grab. Tap again over a boat.', spot: 'Another berth', left: 'berth', speed: 'Bigger claw', auto: 'Hire an operator', pile: 'Boxes stacked'}];
+  {tab: 'Docks', name: 'Docks', tip: 'Tap to grab. Tap again over the boat.', spot: 'Bigger boat', left: 'boat size', speed: 'Bigger claw', auto: 'Hire an operator', pile: 'Boxes stacked'}];
 
 /* ---------- sound, all made here ---------- */
 let ac = null, out, noise, hum, humO, creak;
@@ -65,7 +65,7 @@ const chips = CRACKER.map((n, p) => {const b = el('button', {type: 'button', tex
 const wares = ['spot', 'speed', 'auto'].map(w => {const b = el('button', {type: 'button', className: w}); b.append(el('b'), el('small'), el('em')); const f = () => {if (mode !== 'play') return; wake(); const [k, p] = G.at; if (G.buy(k, p, w)) store(); else beep(160, 110, .1, 'square', .1); shelf()}; b.addEventListener('pointerdown', e => {e.preventDefault(); f()}); b.addEventListener('click', e => {if (!e.detail) f()}); $('shop').append(b); return b});
 function shelf() {
   const [k, p] = G.at, A = AREA[k], a = G.area(k, p), need = G.max(k) - a.spots; wares.forEach((b, i) => {const w = ['spot', 'speed', 'auto'][i], c = G.price(k, p, w), lock = w === 'auto' && need > 0; b.hidden = a.auto && w !== 'speed'; b.classList.toggle('can', c !== Infinity && !lock && G.cash >= c); set(b.children[0], w === 'spot' ? A.spot : w === 'speed' ? A.speed : k > 3 && G.kinds(k) > 1 ? 'Train them to sort' : A.auto);
-    set(b.children[1], w === 'spot' ? `${a.spots} of ${G.max(k)}` : w === 'speed' ? `Level ${a.speed + 1}` : 'Runs without you'); set(b.children[2], c === Infinity ? 'Maxed' : lock ? `${need} more ${A.left}${need > 1 ? 's' : ''} first` : '$' + num(c)); b.classList.toggle('max', c === Infinity); b.classList.toggle('fix', w === 'speed' && a.auto && c !== Infinity && G.slow().some(s => s[0] === k && s[1] === p))});
+    set(b.children[1], w === 'spot' ? `${a.spots} of ${G.max(k)}` : w === 'speed' ? `Level ${a.speed + 1}` : 'Runs without you'); set(b.children[2], c === Infinity ? 'Maxed' : lock ? k === 5 ? 'Bigger boat first' : `${need} more ${A.left}${need > 1 ? 's' : ''} first` : '$' + num(c)); b.classList.toggle('max', c === Infinity); b.classList.toggle('fix', w === 'speed' && a.auto && c !== Infinity && G.slow().some(s => s[0] === k && s[1] === p))});
   $('auto').hidden = !a.auto; $('shop').classList.toggle('one', a.auto);
 }
 function bars() {
@@ -76,7 +76,11 @@ function bars() {
 /* ---------- screens ---------- */
 function start(save) {let s = null; try {s = save && JSON.parse(save)} catch (e) {} G = new Game(s, heard); look.bodies = null; line = G.type; look.k = -1}
 function play() {mode = 'play'; wake(); card(); document.body.classList.add('play'); $('bP').hidden = false; last = performance.now(); bars(); shelf()}
-function pause() {if (mode !== 'play') return; letGo(); mode = 'pause'; store(); if (hum) hum.gain.value = 0; $('bP').hidden = true; const wipe = btn('Start over', e => {if (e.target.dataset.sure) {start(); go(0, 0); store(); play()} else {e.target.dataset.sure = 1; e.target.textContent = 'Lose this factory?'}}); card(h2('Paused'), p('Your factory is saved on this device. It only runs while this page is open.'), row(btn('Keep going', play, true)), row(sound(), wipe), bug())}
+/* an open tab never reloads by itself, so ask the site which version is current. Raise VERSION and version.json together */
+const VERSION = 5; let newer = 0; async function fresher() {try {const v = (await (await fetch('version.json?t=' + Date.now(), {cache: 'no-store'})).json()).v; if (v > VERSION && !location.search.includes('u=' + v)) {newer = v; if (mode !== 'play') update()}} catch (e) {}}
+function update() {if (!newer) return false; if (mode !== 'menu') store(); location.replace(location.pathname + '?' + (TRY ? 'try&' : '') + 'u=' + newer); return true}
+setInterval(fresher, 120000); fresher();
+function pause() {if (mode !== 'play') return; letGo(); mode = 'pause'; store(); if (update()) return; fresher(); if (hum) hum.gain.value = 0; $('bP').hidden = true; const wipe = btn('Start over', e => {if (e.target.dataset.sure) {start(); go(0, 0); store(); play()} else {e.target.dataset.sure = 1; e.target.textContent = 'Lose this factory?'}}); card(h2('Paused'), p('Your factory is saved on this device. It only runs while this page is open.'), row(btn('Keep going', play, true)), row(sound(), wipe), p('Version ' + VERSION, 'fine'), bug())}
 function fresh(t) {letGo(); mode = 'card'; if (hum) hum.gain.value = 0; store(); card(h2(CRACKER[t] + ' crackers'), p(`The ${CRACKER[t - 1].toLowerCase()} line runs itself. Now build one for ${CRACKER[t].toLowerCase()}, from the field up. They sell for more than three times as much.`), p('When they reach the truck stop and the docks, you sort. Trucks and boats only take the cracker they asked for.'), row(btn('Start the ' + CRACKER[t].toLowerCase() + ' line', () => {line = t; go(0, t); play()}, true)))}
 function finale() {letGo(); mode = 'card'; if (hum) hum.gain.value = 0; store(); const d = el('dl'); for (const [a, b] of [['Time', mmss(G.t)], ['Boxes shipped', num(G.made.reduce((a, b) => a + b, 0))], ['Money made', '$' + num(G.earned)], ['Stacks that fell', G.falls]]) d.append(el('dt', {textContent: a}), el('dd', {textContent: b})); card(h2('It all runs itself'), p('Three crackers, field to boat, and nobody needs you.'), d, row(btn('Keep watching', play, true), btn('Build it again', () => {start(); go(0, 0); store(); play()})), bug())}
 /* saltine.wtf/cracking/?try jumps to any area and never touches your save */
@@ -112,7 +116,7 @@ function hint() {
   if (!a.auto && (disk.learned[k] || 0) < 5) return k === 4 && G.kinds(4) > 1 ? 'Pick the cracker the truck wants, then hold the truck.' : k === 5 && G.kinds(5) > 1 ? 'Grab the crackers the boat wants.' : AREA[k].tip;
   if (!a.auto && k > 3 && G.kinds(k) > 1 && (disk.learned['s' + k] || 0) < 12) {disk.learned['s' + k] = (disk.learned['s' + k] || 0) + .35; return k === 4 ? 'Pick the cracker the truck wants, then hold the truck.' : 'Grab the crackers the boat wants.'}
   if (!a.auto && k && G.full(k, p) < .02) return `Nothing waiting. Speed up ${AREA[k - 1].name.toLowerCase()}.`; for (const [j, q] of G.slow()) {if (j === k && q === p) {if (a.auto) return `This is the slowest area. ${AREA[j].speed} will fix it.`} else return `${AREA[j].name} ${j === 2 ? 'are' : 'is'} holding up the ${G.lines.length > 1 ? CRACKER[q].toLowerCase() + ' ' : ''}line. Speed ${j === 2 ? 'them' : 'it'} up.`}
-  if (a.auto) return G.done ? '' : `This runs itself. Your job now: ${AREA[G.now()[0]].name}.`; return G.price(k, p, G.ready(k, p) ? 'auto' : 'spot') <= G.cash ? G.ready(k, p) ? 'You can afford to automate this.' : `You can afford ${AREA[k].spot.toLowerCase()}.` : '';
+  if (a.auto && !k && !G.slow().length && !G.done) return 'The whole line keeps up. Better seed makes more.'; if (a.auto) return G.done ? '' : `This runs itself. Your job now: ${AREA[G.now()[0]].name}.`; return G.price(k, p, G.ready(k, p) ? 'auto' : 'spot') <= G.cash ? G.ready(k, p) ? 'You can afford to automate this.' : `You can afford ${AREA[k].spot.toLowerCase()}.` : '';
 }
 const PIP = {left: 'M19 5L5 14l14 9z', right: 'M9 5l14 9-14 9z', up: 'M5 19l9-14 9 14z', down: 'M5 9l9 14 9-14z'}; let patKey = '';
 function strip() {
@@ -122,7 +126,7 @@ function strip() {
 let fitT = 0; function fit() {const a = $('tip').getBoundingClientRect(), b = $('dash').getBoundingClientRect(); look.region(Math.max(a.top, a.bottom - 26) || 150, b.top || innerHeight)}
 function screen(dt) {
   strip(); if ((fitT -= dt) <= 0) {fitT = .25; fit()}
-  const [k, p] = G.at, A = AREA[k], a = G.area(k, p), f = G.full(k, p); set($('cash'), '$' + num(G.cash)); set($('name'), (k < 4 && G.lines.length > 1 ? CRACKER[p] + ': ' + A.name.toLowerCase() : A.name)); set($('rate'), '$' + num(G.rate) + ' a second'); const b = $('pile'); b.hidden = !k; if (k) {b.firstChild.style.transform = `scaleX(${clamp(f, 0, 1)})`; const s = k < 4 && f > .9 && G.slow().find(s => s[1] === p); b.classList.toggle('mid', k < 4 ? a.auto && f > .9 : f > .5 && f <= .8); b.classList.toggle('bad', k > 3 && f > .8); set(b.lastChild, !s || !a.auto ? A.pile : s[0] === k ? 'Too slow for the line' : 'Waiting on ' + AREA[s[0]].tab.toLowerCase())}
+  const [k, p] = G.at, A = AREA[k], a = G.area(k, p), f = G.full(k, p); set($('cash'), '$' + num(G.cash)); set($('name'), (k < 4 && G.lines.length > 1 ? CRACKER[p] + ': ' + A.name.toLowerCase() : A.name)); set($('rate'), '$' + num(G.rate) + ' a second'); const b = $('pile'); b.hidden = !k; if (k) {b.firstChild.style.transform = `scaleX(${clamp(f, 0, 1)})`; const s = k < 4 && f > .9 && G.slow().find(s => s[1] === p); b.classList.toggle('mid', k < 4 ? a.auto && f > .9 : f > .5 && f <= .8); b.classList.toggle('bad', k > 3 && f > .8); set(b.lastChild, !s || !a.auto ? k < 4 && !a.auto && f > .7 ? 'Plenty of ' + A.pile.split(' ')[0].toLowerCase() : A.pile : s[0] === k ? 'Too slow for the line' : 'Waiting on ' + AREA[s[0]].tab.toLowerCase())}
   if (purse && (purseT -= dt) <= 0) {purseT = .28; float(purseAt, '+$' + num(purse), '#ffe14d'); purse = 0} if ((tipT -= dt) <= 0) {tipT = .35; set($('tip'), hint()); bars()} shelf(); if ((saveT -= dt) <= 0) {saveT = 5; store()}
   $('red').style.opacity = G.yard.some(a => a.over > 0) ? .3 + Math.sin(clock * 8) * .15 : 0; if (k === 4 && G.mini.flow && !G.mini.show && every('fill', 75)) beep(180 + G.mini.t[G.mini.on].got / G.mini.t[G.mini.on].size * 260, 190, .06, 'triangle', .25);
   if (hum) {const n = G.lines.flat().filter(a => a.auto).length; hum.gain.value += (.03 + Math.min(.1, n * .012) - hum.gain.value) * Math.min(1, dt * 3); for (const [o, q] of humO) o.frequency.value = (44 + n * 2.5) * q}
