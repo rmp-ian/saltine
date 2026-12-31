@@ -1,9 +1,19 @@
 /* CRACKING POINT: hands, sound and screens. Rules are in rules.js, drawing is in look.js. */
-import {Look, PLACE} from './look.js?v=1';
-const {Game, SPEC, clamp} = window.CRACKING, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'cracking.v1';
-const read = () => {try {return JSON.parse(localStorage.getItem(KEY)) || {}} catch (e) {return {}}}, disk = Object.assign({best: 0, long: 0, runs: 0, mute: false}, read()), keep = () => {try {localStorage.setItem(KEY, JSON.stringify(disk))} catch (e) {}};
+import {Look, bayX} from './look.js?v=2';
+const {Game, SPEC, clamp} = window.CRACKING, $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'cracking.v2';
+const disk = {game: null, mute: false, learned: {}}; try {Object.assign(disk, JSON.parse(localStorage.getItem(KEY)) || {})} catch (e) {}
+const keep = () => {try {localStorage.setItem(KEY, JSON.stringify(disk))} catch (e) {}}, store = () => {if (G) {disk.game = G.save(); keep()}};
 let look; try {look = new Look($('c'))} catch (e) {$('card').innerHTML = '<h2>This browser can\'t draw it</h2><p>Cracking Point needs 3D graphics (WebGL), and they\'re off or missing here. Try another browser.</p>'; throw e}
-let G, mode = 'menu', endT = 0;
+let G, mode = 'menu', line = 0;
+
+/* ---------- the six areas, in words ---------- */
+const CRACKER = ['Saltine', 'Cheese', 'Rye'], AREA = [
+  {tab: 'Wheat', name: 'Wheat field', tip: 'Drag across the wheat to cut it.', spot: 'Another plot', left: 'plot', speed: 'Better seed', auto: 'Buy a combine', pile: ''},
+  {tab: 'Dough', name: 'Dough line', tip: 'Tap when the lines on the dough turn green.', spot: 'Another cutter', left: 'cutter', speed: 'Bigger dough', auto: 'Motor saws', pile: 'Flour waiting'},
+  {tab: 'Ovens', name: 'Ovens', tip: 'Tap a tray when its marker is in the green.', spot: 'Another oven', left: 'oven', speed: 'Hotter ovens', auto: 'Oven robots', pile: 'Dough waiting'},
+  {tab: 'Packing', name: 'Packing', tip: 'Swipe the way the arrow points.', spot: 'Another table', left: 'table', speed: 'Bigger boxes', auto: 'Folding robots', pile: 'Crackers waiting'},
+  {tab: 'Trucks', name: 'Truck stop', tip: 'Hold a truck to fill it. Let go in the green.', spot: 'Another bay', left: 'bay', speed: 'Faster loading', auto: 'Hire loaders', pile: 'Boxes stacked'},
+  {tab: 'Docks', name: 'Docks', tip: 'Tap to grab. Tap again over a boat.', spot: 'Another berth', left: 'berth', speed: 'Bigger claw', auto: 'Hire an operator', pile: 'Boxes stacked'}];
 
 /* ---------- sound, all made here ---------- */
 let ac = null, out, noise, hum, humO, creak;
@@ -13,6 +23,7 @@ function hiss(len, freq, vol = .4, q = 1, type = 'bandpass', wait = 0) {if (!ac 
 const gap = {}, every = (k, ms) => {const n = performance.now(); if (n - (gap[k] || 0) < ms) return false; gap[k] = n; return true}, tune = (L, d = .1, v = .4) => L.forEach((f, i) => beep(f, f, .28, 'triangle', v, i * d));
 const crunch = (n, v = .35) => {for (let i = 0; i < n; i++) hiss(.03, 1700 + Math.random() * 2400, v, 3, 'bandpass', i * .028 + Math.random() * .02)}, honk = (k = 1, wait = 0) => {beep(330 * k, 325 * k, .22, 'square', .13, wait); beep(415 * k, 410 * k, .22, 'square', .1, wait)}, creakNow = () => {const f = 70 + Math.random() * 60; beep(f, f * (1.4 + Math.random()), .35, 'sawtooth', .2)};
 
+
 /* ---------- words on the screen ---------- */
 const set = (n, v) => {if (n.textContent !== v) n.textContent = v}, el = (tag, props = {}, ...kids) => {const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n};
 function pop(text, color = '#fff') {const p = $('pop'); p.textContent = text; p.style.color = color; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go')}
@@ -20,63 +31,92 @@ const floats = [...Array(10)].map(() => {const n = el('div', {className: 'fl', a
 function float(at, text, color = '#fff', size = 20) {const n = floats[fi++ % 10], [x, y] = look.spot(...at); n.style.transform = `translate(${clamp(x, 50, innerWidth - 50)}px,${y}px)`; n.style.color = color; n.style.fontSize = size + 'px'; n.firstChild.textContent = text; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go')}
 function card(...kids) {const c = $('card'); c.replaceChildren(...kids.filter(Boolean)); c.hidden = !kids.length; c.scrollTop = 0; c.querySelector('.y')?.focus({preventScroll: true})}
 const btn = (text, fn, main) => el('button', {type: 'button', className: 'b' + (main ? ' y' : ''), textContent: text, onclick: fn}), row = (...b) => el('div', {className: 'row'}, ...b), h2 = t => el('h2', {textContent: t}), p = (t, c = '') => el('p', {textContent: t, className: c});
-const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), num = n => Math.round(n).toLocaleString(), count = () => Math.round(G.shipped * SPEC.per);
-const bug = () => el('p', {className: 'fine'}, el('a', {href: '/report/?g=cracking&x=' + encodeURIComponent(`${mmss(G.t)} in, ${num(count())} shipped, oven ${G.lv.oven}, claw ${G.lv.claw}, lanes ${G.lv.lane}`), target: '_blank', textContent: 'Report a bug'}));
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), num = n => n < 1e5 ? Math.round(n).toLocaleString() : n < 1e6 ? Math.floor(n / 1e3) + 'K' : (n / 1e6).toFixed(n < 1e7 ? 2 : 1) + 'M';
+const bug = () => el('p', {className: 'fine'}, el('a', {href: '/report/?g=cracking&x=' + encodeURIComponent(`${mmss(G.t)} in, ${AREA[G.at[0]].name}, cracker ${G.type + 1}, $${num(G.cash)}`), target: '_blank', textContent: 'Report a bug'}));
 const sound = () => btn(disk.mute ? 'Sound off' : 'Sound on', e => {disk.mute = !disk.mute; if (disk.mute) ac?.suspend(); else wake(); keep(); e.target.textContent = disk.mute ? 'Sound off' : 'Sound on'});
 
 /* ---------- what the game tells us ---------- */
-const SAY = {2: 'The dough is rising', 3: 'Word got out', 4: 'More trucks', 5: 'It won\'t slow down', 6: 'There is no off switch', 7: 'Who ordered all this', 8: 'Oh no', 9: 'Oh no, still going', 10: 'This can\'t last'};
-function heard(e, a, b, c, d) {
-  look.heard(G, e, a, b, c, d);
-  if (e === 'grab') {crunch(5); beep(210, 130, .12, 'triangle', .3)} else if (e === 'empty') {beep(180, 120, .12, 'square', .12); float(PLACE.sec(G, G.section(G.crane.x)), 'Nothing there')} else if (e === 'wait') float(PLACE.boat, 'No boat yet')
-  else if (e === 'drop') {if (a === 'perfect') {const k = Math.min(12, G.streak - 1); tune([523, 784].map(f => f * 2 ** (k / 12)), .07); crunch(7); float(PLACE.boat, (G.streak > 1 ? 'Perfect x' + G.streak : 'Perfect') + ' +$' + num(b), '#7dff94', 25)} else if (a === 'ok') {crunch(6); beep(150, 90, .12, 'sine', .5); float(PLACE.boat, '+$' + num(b), '#ffe14d')} else {hiss(.5, 700, .55, .6, 'lowpass'); beep(300, 70, .3, 'sine', .4); float(PLACE.boat, a === 'miss' ? 'In the soup' : 'Half of it went in the soup', '#ff9b7d', 21)}}
-  else if (e === 'truck') {float(PLACE.lane(a.lane), '+$' + b, '#ffe14d', 18); if (every('till', 90)) {beep(880, 890, .06, 'triangle', .18); beep(1180, 1180, .1, 'triangle', .18, .06)}} else if (e === 'storm') {honk(1); honk(1, .28)} else if (e === 'mad') {$('red').style.opacity = .65; setTimeout(() => $('red').style.opacity = 0, 220); if (a === 'truck') pop('A truck gave up', '#ff9b7d'); else if (a === 'boat') {pop('The boat left without you', '#ff9b7d'); beep(140, 120, .8, 'sawtooth', .25)}}
-  else if (e === 'full') {beep(160, 158, .5, 'sawtooth', .16); beep(202, 200, .5, 'sawtooth', .12); float([0, 4, 4.9], a ? 'Golden boat full' : 'Boat full', '#fff', 23)} else if (e === 'boat' && a) {pop('Golden boat pays double', '#ffd23f'); tune([659, 880, 1109], .08, .3)}
-  else if (e === 'shift') {pop(SAY[a] || 'Shift ' + a); tune([220, 277], .12, .3)} else if (e === 'gulls') {pop('Seagulls on the ' + (a < 2 ? 'left' : 'right')); for (let i = 0; i < 3; i++) beep(1100, 700, .16, 'sawtooth', .1, i * .2)} else if (e === 'shoo') {float(PLACE.sec(G, a), 'Shoo', '#fff', 24); beep(1300, 1700, .14, 'sawtooth', .12)}
-  else if (e === 'crack') {pop('It\'s cracking', '#ff7a5c'); crunch(10, .5)} else if (e === 'buy') {tune(a === 'glue' ? [330, 294] : [440, 554, 659], .06, .35); if (a === 'lane') honk(1.2, .1); if (a === 'glue') hiss(.4, 300, .5, 1, 'lowpass')}
-  else if (e === 'over') {if (a === 'tower') {hiss(2.6, 500, 1, .5, 'lowpass'); for (let i = 0; i < 60; i++) hiss(.04, 1200 + Math.random() * 3000, .4, 3, 'bandpass', Math.random() * 1.9); beep(90, 30, 1.6, 'sawtooth', .4)} else for (let i = 0; i < 5; i++) honk(.8 + Math.random() * .5, i * .16); endT = a === 'tower' ? 3.1 : 2; mode = 'end'; setTimeout(() => $('red').style.opacity = 0, 500); $('bP').hidden = true; document.body.classList.remove('play'); if (hum) hum.gain.value = 0; navigator.vibrate?.(200)}
+let purse = 0, purseAt = null, purseT = 0;
+function heard(e, a, b, c) {
+  if (e === 'fx') {const at = look.fx(G, a, c); if (G.mini.show || mode !== 'play') return; learn(a);
+    if (a.k === 0) {purse += b; purseAt = at; if (every('cut', 45)) hiss(.07, 3200 + Math.random() * 1500, .22, 2)}
+    else if (a.k === 1) {hiss(.05, 900, .5, 1); beep(a.q === 2 ? 190 : 120, 60, .1, 'triangle', .5); if (a.q === 2) beep(1200, 1210, .09, 'triangle', .18, .03); if (b) float(at, '+$' + num(b), a.q === 2 ? '#7dff94' : a.q ? '#ffe14d' : '#ff9b7d', a.q === 2 ? 25 : 20); else float(at, a.n ? 'Nothing waiting' : 'Missed', '#ff9b7d')}
+    else if (a.k === 2) {if (a.s === 'burnt') {hiss(.6, 500, .5, .6, 'lowpass'); float(at, 'Burnt', '#ff9b7d', 25)} else {crunch(5); if (a.s === 'gold') tune([784, 1046], .06, .3); float(at, (a.s === 'raw' ? 'Too soon ' : a.s === 'dark' ? 'Too dark ' : '') + '+$' + num(b), a.s === 'gold' ? '#7dff94' : '#ffe14d', a.s === 'gold' ? 25 : 20)}}
+    else if (a.k === 3) {if (a.bad) {beep(160, 90, .18, 'square', .16)} else if (a.fold) {hiss(.06, 700, .45, 1); beep(260 + G.mini.at * 70, 280 + G.mini.at * 70, .07, 'triangle', .3)} else {hiss(.1, 500, .5, 1); tune([523, 784], .05, .35); float(at, '+$' + num(b), a.c ? '#7dff94' : '#ffe14d', 25)}}
+    else if (a.k === 4) {if (a.spill) hiss(.3, 600, .5, 1); honk(1.2); beep(880, 890, .06, 'triangle', .2); beep(1180, 1180, .1, 'triangle', .2, .06); float(at, (a.spill ? 'Spilled ' : '') + '+$' + num(b), a.spill ? '#ff9b7d' : '#7dff94', 25)}
+    else if (a.grab) {crunch(4); beep(210, 130, .12, 'triangle', .3)} else if (a.miss) {hiss(.5, 700, .55, .6, 'lowpass'); float(at, 'In the soup', '#ff9b7d', 23)} else if (a.no) {honk(.7); float(at, 'They wanted ' + CRACKER[a.want].toLowerCase(), '#ff9b7d', 21)} else if (a.sail) {beep(160, 158, .5, 'sawtooth', .16); beep(202, 200, .5, 'sawtooth', .12)} else {crunch(5); if (a.great) tune([523, 784], .07); float(at, '+$' + num(b), a.great ? '#7dff94' : '#ffe14d', a.great ? 25 : 20)}}
+  else if (e === 'short') {if (every('short', 600)) {beep(180, 120, .12, 'square', .1); float(mid(), 'Nothing waiting', '#ff9b7d')}} else if (e === 'stuck') {if (every('stuck', 600)) float(mid(), 'The next area is full', '#ff9b7d')}
+  else if (e === 'wrong') {honk(.7); float([bayX(b, G.max(4)), 2.4, 2.7], 'Wants ' + CRACKER[c].toLowerCase(), '#ff9b7d', 21)}
+  else if (e === 'open') {pop(AREA[a].name + (b && a > 3 ? ' needs you' : ' open')); tune([392, 494, 587, 784], .09, .4); hop(a, b)} else if (e === 'cracker') {setTimeout(() => fresh(a), 900)} else if (e === 'done') setTimeout(finale, 900)
+  else if (e === 'buy') tune(a === 'auto' ? [440, 554, 659, 880] : [440, 659], .06, .35)
+  else if (e === 'teeter') {pop(AREA[a].name + ': too many boxes', '#ff9b7d'); for (let i = 0; i < 3; i++) beep(620, 610, .12, 'square', .16, i * .2)}
+  else if (e === 'fall') {look.topple(G, a, b); pop('The ' + AREA[a].tab.toLowerCase() + ' stack fell', '#ff7a5c'); hiss(1.6, 500, .8, .5, 'lowpass'); for (let i = 0; i < 26; i++) hiss(.05, 400 + Math.random() * 900, .4, 2, 'bandpass', Math.random() * 1.1); navigator.vibrate?.(150)}
+  else if (e === 'sweep') {hiss(.12, 1800, .35, 1); for (let i = 0; i < 1; i++) look.chipAt((Math.random() - .5) * 6, .6, -1, 8, [.9, .7, .4], 4, .1)} else if (e === 'swept') pop(AREA[a].name + ' is back')
 }
+const mid = () => [0, 2, G.at[0] > 3 ? 1 : 0], learn = a => {const k = a.k; if (a.bad || a.miss || a.no) return; disk.learned[k] = (disk.learned[k] || 0) + (k ? 1 : .1)};
+let hopT = 0, hopTo = null; const hop = (k, p) => {hopTo = [k, p]; hopT = 1.3};
 
-/* ---------- the shop ---------- */
-const S = (b) => `<svg viewBox="0 0 48 48" aria-hidden="true">${b}</svg>`, ART = {
-  oven: S('<path d="M24 3l4 5 6-3 1 7 7 1-3 6 5 5-5 4 3 6-7 1-1 7-6-3-4 5-4-5-6 3-1-7-7-1 3-6-5-4 5-5-3-6 7-1 1-7 6 3z" fill="#9aa7af"/><circle cx="24" cy="24" r="12" fill="#e4eaed"/><circle cx="24" cy="24" r="5" fill="#d8322b"/>'), claw: S('<path d="M24 2v11" stroke="#2d3438" stroke-width="4"/><rect x="13" y="11" width="22" height="9" rx="3" fill="#f4b51e"/><path d="M15 19L7 31l5 12M33 19l8 12-5 12" stroke="#7c8a92" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><rect x="16" y="29" width="16" height="14" rx="2" fill="#e9b765" stroke="#a8692c" stroke-width="2"/>'),
-  lane: S('<path d="M4 14h24v20H4z" fill="#e9b765" stroke="#a8692c" stroke-width="2"/><path d="M28 19h9l7 8v8H28z" fill="#2a80d4"/><path d="M32 22h4l4 5h-8z" fill="#d6ecff"/><circle cx="13" cy="36" r="5" fill="#222"/><circle cx="35" cy="36" r="5" fill="#222"/>'), glue: S('<rect x="10" y="14" width="28" height="30" rx="5" fill="#b8742f"/><rect x="10" y="21" width="28" height="14" fill="#f8f1df"/><rect x="8" y="5" width="32" height="10" rx="3" fill="#2456a8"/><path d="M16 28q4-5 8 0t8 0" stroke="#b8742f" stroke-width="3" fill="none"/>')};
-const KIND = {oven: ['Faster line', 'More crackers'], claw: ['Bigger claw'], lane: ['Truck lane'], glue: ['Peanut butter']}, shop = {}; for (const k in KIND) {const b = el('button', {type: 'button'}); b.innerHTML = ART[k] + `<b>${KIND[k][0]}</b><u></u><em></em>`; $('shop').append(b); shop[k] = b; const go = () => {if (mode !== 'play') return; wake(); if (!G.buy(k)) beep(160, 110, .1, 'square', .1); wares(true)}; b.addEventListener('pointerdown', e => {e.preventDefault(); go()}); b.addEventListener('click', e => {if (e.detail === 0) go()})}
-function wares() {for (const k in shop) {const b = shop[k], c = G.price(k), top = c === Infinity, stuck = k === 'glue' && G.sticky > 0; b.classList.toggle('can', !top && !stuck && G.cash >= c); b.classList.toggle('top', top || stuck); set(b.lastChild, top ? 'Maxed' : stuck ? Math.ceil(G.sticky) + ' s' : '$' + num(c)); const n = k === 'glue' ? 0 : k === 'lane' ? G.lv.lane - 1 : G.lv[k], m = k === 'glue' ? 0 : G.max(k) - (k === 'lane' ? 1 : 0), u = b.children[2]; if (u.dataset.n !== n + '/' + m) {u.dataset.n = n + '/' + m; u.replaceChildren(...[...Array(m)].map((_, i) => el('i', {className: i < n ? 'y' : ''})))}} shop.glue.classList.toggle('now', G.strain > .9 && G.cash >= G.price('glue') && !G.sticky)}
+/* ---------- moving between areas ---------- */
+let hold = null; function go(k, p = line) {if (k < 4) line = p; hopTo = null; letGo(); look.touch = null; G.look(k, k < 4 ? p : 0); bars(); shelf()}
+const ICON = ['<path d="M24 45V17M24 31q-9-1-10-10 9 1 10 10zM24 31q9-1 10-10-9 1-10 10zM24 20q-6-6 0-16 6 10 0 16z"/>', '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4"/><path d="M24 7v7M24 34v7M7 24h7M34 24h7"/>', '<path d="M8 9h32v30H8zM14 19h20v14H14zM14 14h3M22 14h3"/>', '<path d="M8 19h32v22H8zM8 19l7-10h18l7 10M24 9v18"/>', '<path d="M4 13h24v22H4zM28 20h9l7 8v7H28z"/><circle cx="13" cy="37" r="4"/><circle cx="35" cy="37" r="4"/>', '<path d="M24 7v22M12 18h24M8 29h32l-6 12H14z"/>'];
+const tabs = AREA.map((A, k) => {const b = el('button', {type: 'button'}); b.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[k]}</svg><span>${A.tab}</span><i></i>`; b.onclick = () => {wake(); b.blur(); if (mode === 'play' && G.area(k, k < 4 ? line : 0).open) go(k)}; $('tabs').append(b); return b});
+const chips = CRACKER.map((n, p) => {const b = el('button', {type: 'button', textContent: n, className: 't' + p}); const f = () => {if (mode !== 'play') return; if (G.at[0] < 4) {if (p < G.lines.length) {const k = G.lines[p][G.at[0]].open ? G.at[0] : 0; go(k, p)}} else if (G.at[0] === 4) {G.mini.pick = p; beep(500 + p * 120, 520 + p * 120, .07, 'triangle', .3); bars()}}; b.addEventListener('pointerdown', e => {e.preventDefault(); f()}); b.addEventListener('click', e => {if (!e.detail) f()}); $('types').append(b); return b});
+const wares = ['spot', 'speed', 'auto'].map(w => {const b = el('button', {type: 'button', className: w}); b.append(el('b'), el('small'), el('em')); const f = () => {if (mode !== 'play') return; wake(); const [k, p] = G.at; if (G.buy(k, p, w)) store(); else beep(160, 110, .1, 'square', .1); shelf()}; b.addEventListener('pointerdown', e => {e.preventDefault(); f()}); b.addEventListener('click', e => {if (!e.detail) f()}); $('shop').append(b); return b});
+function shelf() {
+  const [k, p] = G.at, A = AREA[k], a = G.area(k, p), need = G.max(k) - a.spots; wares.forEach((b, i) => {const w = ['spot', 'speed', 'auto'][i], c = G.price(k, p, w), lock = w === 'auto' && need > 0; b.hidden = a.auto && w !== 'speed'; b.classList.toggle('can', c !== Infinity && !lock && G.cash >= c); set(b.children[0], w === 'spot' ? A.spot : w === 'speed' ? A.speed : k > 3 && G.kinds(k) > 1 ? 'Train them to sort' : A.auto);
+    set(b.children[1], w === 'spot' ? `${a.spots} of ${G.max(k)}` : w === 'speed' ? `Level ${a.speed + 1}` : 'Runs without you'); set(b.children[2], c === Infinity ? 'Maxed' : lock ? `${need} more ${A.left}${need > 1 ? 's' : ''} first` : '$' + num(c)); b.classList.toggle('max', c === Infinity)});
+  $('auto').hidden = !a.auto; $('shop').classList.toggle('one', a.auto);
+}
+function bars() {
+  const [k, p] = G.at, now = G.now(); tabs.forEach((b, j) => {const q = j < 4 ? line : 0, a = G.area(j, q), f = a.open ? G.full(j, q) : 0, bad = a.shut > 0 || f > .8 && j > 0; b.disabled = !a.open; b.setAttribute('aria-current', j === k); b.classList.toggle('bad', bad); b.classList.toggle('job', !(G.done) && now[0] === j && (j > 3 || now[1] === line) && !a.auto); b.classList.toggle('did', a.auto); b.lastChild.style.transform = `scaleX(${clamp(f, 0, 1).toFixed(2)})`});
+  const n = k < 4 ? G.lines.length : k === 4 && !G.mini.show ? G.kinds(4) : 1; $('types').hidden = n < 2; chips.forEach((b, i) => {b.hidden = i >= n; b.setAttribute('aria-pressed', k < 4 ? i === p : i === G.mini.pick)}); set($('typesl'), k < 4 ? 'Line' : 'Load');
+}
 
 /* ---------- screens ---------- */
-function start() {G = new Game(undefined, heard); look.reset(); shown = {}}
-function go() {mode = 'play'; wake(); card(); document.body.classList.add('play'); $('bP').hidden = false; last = performance.now(); wares()}
-function pause() {if (mode !== 'play') return; mode = 'pause'; if (hum) hum.gain.value = 0; $('bP').hidden = true; card(h2('Paused'), p('The dough has stopped rising, for now.'), row(btn('Keep going', go, true)), row(sound(), btn('Start over', () => {start(); go()})), bug())}
-const RANK = [[0, 'Crumb'], [1500, 'Line cook'], [4000, 'Shift manager'], [8000, 'Dock boss'], [13000, 'Cracker baron'], [19000, 'Sodium tycoon']];
-function done() {
-  $('red').style.opacity = 0;
-  mode = 'over'; const n = count(), top = n > disk.best, was = disk.best; disk.runs++; disk.best = Math.max(n, disk.best); disk.long = Math.max(G.t, disk.long); keep(); const rank = RANK.filter(r => n >= r[0]).pop()[1], next = RANK.find(r => r[0] > n);
-  const why = G.over === 'tower' ? (Math.abs(G.moment) / SPEC.lean > (G.avg / SPEC.tall) ** 2.6 ? `It was too heavy on the ${G.moment < 0 ? 'left' : 'right'}. Grab from the tall side to even it out.` : 'You baked faster than you shipped. A bigger claw or another truck lane would have helped more than a faster line.') : 'Too many customers left angry. Fill boats before they give up, and open lanes when trucks pile up.';
-  const d = el('dl'); for (const [a, b] of [['Rank', rank], ['Lasted', mmss(G.t)], ['Best streak of perfect drops', G.bestStreak], ['Customers lost', G.lost], ['Cash you never spent', '$' + num(G.cash)], ...(was ? [['Your best', num(disk.best)]] : [])]) d.append(el('dt', {textContent: a}), el('dd', {textContent: b}));
-  card(h2(G.over === 'tower' ? 'Buried' : 'Contract lost'), p(num(n), 'big'), p(top && was ? 'crackers shipped. That\'s a new best.' : 'crackers shipped.'), d, p(why), next && p(`${num(next[0] - n)} more would make you ${next[1].toLowerCase()}.`), row(btn('Go again', () => {start(); go()}, true)), bug());
-}
-function menu() {mode = 'menu'; card(el('h1', {textContent: 'Cracking Point'}), p('Your cracker factory has no off switch. Ship the tower before it falls on you.'), disk.best ? p('Your best: ' + num(disk.best) + ' crackers') : null, row(btn('Start baking', () => {start(); go()}, true), sound()), bug())}
-$('bP').onclick = pause; document.addEventListener('visibilitychange', () => {if (document.hidden) {pause(); ac?.suspend()} else if (!disk.mute) ac?.resume()});
+function start(save) {let s = null; try {s = save && JSON.parse(save)} catch (e) {} G = new Game(s, heard); look.bodies = null; line = G.type; look.k = -1}
+function play() {mode = 'play'; wake(); card(); document.body.classList.add('play'); $('bP').hidden = false; last = performance.now(); bars(); shelf()}
+function pause() {if (mode !== 'play') return; letGo(); mode = 'pause'; store(); if (hum) hum.gain.value = 0; $('bP').hidden = true; const wipe = btn('Start over', e => {if (e.target.dataset.sure) {start(); go(0, 0); store(); play()} else {e.target.dataset.sure = 1; e.target.textContent = 'Lose this factory?'}}); card(h2('Paused'), p('Your factory is saved on this device. It only runs while this page is open.'), row(btn('Keep going', play, true)), row(sound(), wipe), bug())}
+function fresh(t) {letGo(); mode = 'card'; if (hum) hum.gain.value = 0; store(); card(h2(CRACKER[t] + ' crackers'), p(`The ${CRACKER[t - 1].toLowerCase()} line runs itself. Now build one for ${CRACKER[t].toLowerCase()}, from the field up. They sell for more than three times as much.`), p('When they reach the truck stop and the docks, you sort. Trucks and boats only take the cracker they asked for.'), row(btn('Start the ' + CRACKER[t].toLowerCase() + ' line', () => {line = t; go(0, t); play()}, true)))}
+function finale() {letGo(); mode = 'card'; if (hum) hum.gain.value = 0; store(); const d = el('dl'); for (const [a, b] of [['Time', mmss(G.t)], ['Boxes shipped', num(G.made.reduce((a, b) => a + b, 0))], ['Money made', '$' + num(G.earned)], ['Stacks that fell', G.falls]]) d.append(el('dt', {textContent: a}), el('dd', {textContent: b})); card(h2('It all runs itself'), p('Three crackers, field to boat, and nobody needs you.'), d, row(btn('Keep watching', play, true), btn('Build it again', () => {start(); go(0, 0); store(); play()})), bug())}
+function menu() {mode = 'menu'; const old = disk.game && G.t > 5; card(el('h1', {textContent: 'Cracking Point'}), p(old ? `Your factory is waiting: ${CRACKER[G.type].toLowerCase()} crackers, ${mmss(G.t)} in, $${num(G.cash)}.` : 'Build a cracker factory from the wheat field to the boats. Do each job by hand until you can afford not to.'), row(btn(old ? 'Keep building' : 'Start farming', () => {go(...G.now()); play()}, true), sound()), bug())}
+$('bP').onclick = pause; document.addEventListener('visibilitychange', () => {if (document.hidden) {pause(); ac?.suspend()} else if (!disk.mute) ac?.resume()}); addEventListener('pagehide', () => mode !== 'menu' && store());
 
-/* ---------- hands: one tap ---------- */
-const tap = () => {if (mode === 'play') {wake(); G.tap()}};
-$('c').addEventListener('pointerdown', e => {e.preventDefault(); tap()});
-addEventListener('keydown', e => {if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') {if (mode === 'play') pause(); else if (mode === 'pause') go()} else if (mode === 'play' && e.code === 'Space') {e.preventDefault(); tap()} else if (mode === 'play' && /^Digit[1-4]$/.test(e.code)) {G.buy(Object.keys(KIND)[e.code[5] - 1]); wares()}});
+/* ---------- hands ---------- */
+const cut = (x, z) => {const t = look.touch, n = t ? Math.min(12, Math.ceil(Math.hypot(x - t[0], z - t[1]) / .5)) : 1, s = t || [x, z]; for (let i = 1; i <= n; i++) G.mini.reap(s[0] + (x - s[0]) * i / n, s[1] + (z - s[1]) * i / n); look.touch = [x, z]; if (!G.room(0, G.at[1])) heard('stuck')};
+function letGo() {hold = null; look.touch = null; if (G?.mini.k === 4 && !G.mini.show && G.mini.on >= 0) G.mini.off()}
+$('c').addEventListener('pointerdown', e => {
+  e.preventDefault(); if (mode !== 'play' || hold) return; wake(); if (G.sweepUp()) return; const M = G.mini, k = G.at[0]; if (M.show) return; hold = {id: e.pointerId, x: e.clientX, y: e.clientY}; try {$('c').setPointerCapture(e.pointerId)} catch (x) {}
+  if (k === 0) {look.touch = null; cut(...look.ground(e.clientX, e.clientY, .7))} else if (k === 1 || k === 5) M.tap();
+  else if (k === 2) {const [x, z] = look.ground(e.clientX, e.clientY, 1); let b = -1, d = 2.9; look.plates.forEach((q, i) => {const n = Math.hypot(q.x - x, (q.z + .4 - z) * .9); if (n < d) {d = n; b = i}}); if (b >= 0) M.pull(b)}
+  else if (k === 4) {const n = G.max(4), [x, z] = look.ground(e.clientX, e.clientY, .8); if (z < -.8 && M.kinds > 1) {M.pick = clamp(Math.floor((x + 4.2) / 8.4 * M.kinds), 0, M.kinds - 1); beep(560, 580, .07, 'triangle', .3); bars(); return} let b = 0; for (let i = 1; i < n; i++) if (Math.abs(bayX(i, n) - x) < Math.abs(bayX(b, n) - x)) b = i; if (z > 0) M.hold(b)}
+});
+addEventListener('pointermove', e => {if (!hold || e.pointerId !== hold.id || mode !== 'play') return; const k = G.at[0]; if (G.mini.show) return; if (k === 0) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) cut(...look.ground(q.clientX, q.clientY, .7)); else if (k === 3) {const x = e.clientX - hold.x, y = e.clientY - hold.y; if (Math.hypot(x, y) > 30 && !hold.used) {hold.used = true; G.mini.flap(Math.abs(x) > Math.abs(y) ? x < 0 ? 'left' : 'right' : y < 0 ? 'up' : 'down')}}});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {if (hold && e.pointerId === hold.id) letGo()});
+const ARROW = {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down'}, down = {};
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') {if (mode === 'play') pause(); else if (mode === 'pause') play(); return} if (mode !== 'play') return; const k = G.at[0], M = G.mini, D = /^Digit[1-5]$/.test(e.code) ? +e.code[5] - 1 : -1; if (ARROW[e.code]) {e.preventDefault(); down[e.code] = 1} if (e.repeat) {if (e.code === 'Space') e.preventDefault(); return}
+  if (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON') {e.preventDefault(); if (G.sweepUp() || M.show) return; if (k === 1 || k === 5) M.tap()} else if (M.show) return; else if (k === 2 && D >= 0) M.pull(D); else if (k === 3 && ARROW[e.code]) M.flap(ARROW[e.code]); else if (k === 4 && D >= 0) {hold = {key: e.code}; M.hold(D)}});
+addEventListener('keyup', e => {delete down[e.code]; if (hold?.key === e.code) letGo()});
+function walk(dt) {if (G.at[0] !== 0 || G.mini.show || !Object.keys(down).length) return; const t = look.touch || SPEC.wheat.plots[0]; cut(clamp(t[0] + ((down.ArrowRight || 0) - (down.ArrowLeft || 0)) * 11 * dt, -4.6, 4.6), clamp(t[1] + ((down.ArrowDown || 0) - (down.ArrowUp || 0)) * 11 * dt, -5.4, 3.9))}
 
 /* ---------- the clock ---------- */
-let last = performance.now(), clock = 0, slowT = 0, frames = 0, spent = 0, shown = {}, tipT = 0;
-function hint() {const c = G.crane, m = G.moment, side = m < 0 ? 'left' : 'right', q = G.trucks.filter(t => t.lane < 0).length; if (G.strain > .75 && Math.abs(m) > 14) return `It's leaning ${side}. Grab from the ${side} end.`; if (G.strain > .9) return G.cash >= G.price('glue') ? 'Too tall. Peanut butter buys you time.' : 'Too tall. Ship faster.';
-  if (disk.runs > 3) return ''; if (G.t < 14 && c.s === 'sweep') return 'Tap to grab. You get the crackers that light up.'; if (G.t < 22 && c.s === 'hold') return 'Tap again when the gravy boat is under the claw.'; if (G.gulls) return 'Grab where the seagulls are to scare them off.'; if (Math.abs(m) > 16 && c.s === 'sweep') return `The ${side} side is getting heavy. Grab from there.`; if (G.avg < 3.5) return 'Running low. A faster line makes more crackers.'; if (q > 3 && G.lv.lane < 5) return 'Trucks are piling up. Open another lane.'; if (G.t > 20 && G.t < 50 && G.lv.claw + G.lv.oven === 0 && G.cash >= 250) return 'Spend your money at the bottom of the screen.'; return ''}
+let last = performance.now(), clock = 0, slowT = 0, frames = 0, spent = 0, tipT = 0, saveT = 5;
+function hint() {
+  const [k, p] = G.at, a = G.area(k, p); if (a.shut > 0) return `Tap to clean up. ${Math.ceil(a.shut)} seconds left.`; for (const j of [4, 5]) if (G.area(j, 0).over > 0) return j === k ? 'Too many boxes. Ship faster before it falls.' : `The ${AREA[j].tab.toLowerCase()} stack is about to fall.`;
+  if (!a.auto && (disk.learned[k] || 0) < 5) return k === 4 && G.kinds(4) > 1 ? 'Pick the cracker the truck wants, then hold the truck.' : k === 5 && G.kinds(5) > 1 ? 'Grab the crackers the boat wants.' : AREA[k].tip;
+  if (!a.auto && k > 3 && G.kinds(k) > 1 && (disk.learned['s' + k] || 0) < 12) {disk.learned['s' + k] = (disk.learned['s' + k] || 0) + .35; return k === 4 ? 'Pick the cracker the truck wants, then hold the truck.' : 'Grab the crackers the boat wants.'}
+  if (!a.auto && k && G.full(k, p) < .02) return `Nothing waiting. Speed up ${AREA[k - 1].name.toLowerCase()}.`; for (let q = 0; q < G.lines.length; q++) for (let j = 1; j < 4; j++) {const b = G.lines[q][j]; if (b.auto && G.full(j, q) >= .97) return j === k && q === p ? `${AREA[j].name} can't keep up. Buy ${AREA[j].speed.toLowerCase()}.` : `${AREA[j].name} ${j === 2 ? 'are' : 'is'} jammed${G.lines.length > 1 ? ' on the ' + CRACKER[q].toLowerCase() + ' line' : ''}.`}
+  if (a.auto) return G.done ? '' : `This runs itself. Your job now: ${AREA[G.now()[0]].name}.`; return G.price(k, p, G.ready(k, p) ? 'auto' : 'spot') <= G.cash ? G.ready(k, p) ? 'You can afford to automate this.' : `You can afford ${AREA[k].spot.toLowerCase()}.` : '';
+}
 function screen(dt) {
-  set($('cash'), '$' + num(G.cash)); set($('ship'), num(count()) + ' shipped'); set($('time'), mmss(G.t)); const bar = (n, v, a, b) => {n.firstChild.style.transform = `scaleX(${clamp(v, 0, 1)})`; n.classList.toggle('mid', v > .5 && v <= .8); n.classList.toggle('bad', v > .8); set(n.lastChild, v > .8 ? b : a)}; bar($('bT'), G.strain, 'Tower', G.crack ? 'Falling' : 'Tower shaky'); bar($('bA'), G.anger / 100, 'Anger', 'Contract at risk');
-  $('level').firstChild.style.transform = `translateX(${(clamp(G.lean * 1.15, -1, 1) * 60).toFixed(1)}px)`; $('level').classList.toggle('bad', Math.abs(G.lean) > .5); tipT -= dt; if (tipT <= 0) {tipT = .35; set($('tip'), hint())} wares();
-  if (G.crack > 0) {$('red').style.opacity = .35 + G.crack / SPEC.crack * .6; shown.red = 1; if (every('creak', 260)) creakNow()} else if (shown.red) {shown.red = 0; $('red').style.opacity = 0} else if (G.strain > .7 && every('creak', 900)) creakNow();
-  if (hum) {hum.gain.value += (.1 + G.lv.oven * .016 - hum.gain.value) * Math.min(1, dt * 3); for (const [o, k] of humO) o.frequency.value = (42 + G.rate * 4.5) * k}
+  const [k, p] = G.at, A = AREA[k], f = G.full(k, p); set($('cash'), '$' + num(G.cash)); set($('name'), (k < 4 && G.lines.length > 1 ? CRACKER[p] + ': ' + A.name.toLowerCase() : A.name)); set($('rate'), '$' + num(G.rate) + ' a second'); const b = $('pile'); b.hidden = !k; if (k) {b.firstChild.style.transform = `scaleX(${clamp(f, 0, 1)})`; b.classList.toggle('mid', f > .5 && f <= .8); b.classList.toggle('bad', f > .8); set(b.lastChild, f >= 1 && k < 4 ? 'Jammed' : A.pile)}
+  if (purse && (purseT -= dt) <= 0) {purseT = .28; float(purseAt, '+$' + num(purse), '#ffe14d'); purse = 0} if ((tipT -= dt) <= 0) {tipT = .35; set($('tip'), hint()); bars()} shelf(); if ((saveT -= dt) <= 0) {saveT = 5; store()}
+  $('red').style.opacity = G.yard.some(a => a.over > 0) ? .3 + Math.sin(clock * 8) * .15 : 0; if (k === 4 && G.mini.flow && !G.mini.show && every('fill', 75)) beep(180 + G.mini.t[G.mini.on].got / G.mini.t[G.mini.on].size * 260, 190, .06, 'triangle', .25);
+  if (hum) {const n = G.lines.flat().filter(a => a.auto).length; hum.gain.value += (.03 + Math.min(.1, n * .012) - hum.gain.value) * Math.min(1, dt * 3); for (const [o, q] of humO) o.frequency.value = (44 + n * 2.5) * q}
 }
 function tick(now) {
   requestAnimationFrame(tick); const raw = (now - last) / 1000, dt = Math.min(.05, Math.max(0, raw)); last = now; clock += dt;
-  if (mode === 'play') {const n = dt > .02 ? 3 : 1; for (let i = 0; i < n && !G.over; i++) G.step(dt / n); if (mode === 'play') screen(dt); if (raw < .2) {spent += raw; frames++} if (frames === 90) {if (spent / 90 > .024 && ++slowT < 4) look.slower(); frames = 0; spent = 0}}
-  else if (mode === 'end' && (endT -= dt) <= 0) done(); look.draw(G, dt, clock, calm, mode === 'play');
+  if (mode === 'play') {walk(dt); const n = dt > .02 ? 3 : 1; for (let i = 0; i < n; i++) G.step(dt / n); if (hopTo && (hopT -= dt) <= 0) go(...hopTo); screen(dt); if (raw < .2) {spent += raw; frames++} if (frames === 90) {if (spent / 90 > .024 && ++slowT < 4) look.slower(); frames = 0; spent = 0}}
+  look.draw(G, dt, clock, calm, mode === 'play');
 }
-start(); menu(); requestAnimationFrame(tick); window.CP = {get G() {return G}, look, go, start, get mode() {return mode}};
+start(disk.game); menu(); requestAnimationFrame(tick); window.CP = {get G() {return G}, look, play, start, go, disk, get mode() {return mode}};

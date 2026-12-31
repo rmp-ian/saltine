@@ -1,121 +1,187 @@
 /* CRACKING POINT: the rules. No drawing here, so simulate.js can play it without a screen.
-   Everything you'd tune is in SPEC. One "slab" is one layer of one section of the tower: 6 crackers. */
+   Six areas in a row. Each has a job you do by hand. Max out its spots, automate it, and the next area opens.
+   Finish the row and a new cracker starts it all over. Everything you'd tune is in SPEC. */
 (() => {
 const SPEC = {
-  sections: 5, start: [8, 9, 10, 9, 8], per: 6,
-  /* what each level of each upgrade gives you */
-  oven: [1.9, 2.4, 3, 3.7, 4.5, 5.4, 6.4],      // slabs a second
-  claw: [8, 10, 13, 16, 20, 25],                // slabs in one grab
-  wide: 2,                                      // from this claw level it also reaches the sections next door
-  lanes: [2, 1, 3, 0, 4],                       // the order truck lanes open in. A lane eats the section beside it
-  cost: {oven: [250, 1.9], claw: [250, 2.3], lane: [300, 2.2], glue: [200, 1.55]},   // first price, then times this
-  yeast: [.0008, 400, .75],                     // the dough rises: a steady share a second, then a cube that takes off around this second
-  crane: {sweep: 1.75, reach: 2.45, down: .26, carry: .62, drop: .26, back: .5, faster: .0011},
-  boat: {need: 2.7, wait: [30, 15], swing: 2.7, speed: [1.75, 3.5], perfect: .42, ok: 1.15, clip: 1.75, gold: 4},
-  truck: {load: 5, time: 4.2, every: 8, rush: 62, wait: [30, 15], most: 26},
-  hard: 420,                                    // seconds until patience and boats are as bad as they get
-  pay: {boat: 10, truck: 7, streak: .1, most: 10},
-  anger: {truck: 13, boat: 17, miss: 9, clip: 3, fed: -2, full: -6},
-  lean: 58, tall: 41, crack: 3,                 // uneven slabs that tip it, layers that tip it, seconds you get to fix it
-  glue: 11, gull: {from: 75, every: [26, 15], stay: 13, weight: 17, eats: .35},
-  shift: 45
+  types: 3,                                       // saltine, cheese, rye
+  pay: [5, 8, 10, 15, 26, 36], richer: 3.4,       // dollars a unit at each area, times this for each new cracker
+  base: [1.05, .66, .95, .58, .8, 1.1],           // units a second for each spot once it's automatic
+  spots: [4, 4, 4, 4, 3, 2],                      // spots to buy before you can automate. Trucks and docks grow by one later
+  faster: 1.25, speeds: [8, 14], old: .6,         // each speed level, how many there are (lines, then trucks and docks), and how fast an untrained crew works
+  wait: [[12, 17, 22], 40, 5, 1.7],              // seconds of income: each spot, automating, first speed, times this for each one after
+  slower: [.3, .1, .2], boom: 1.35,               // later areas take longer: a share per area in round one, per area after that, and per round; income grows this much a round
+  hold: [0, 60, 60, 60, 130, 130],                // how much can pile up in front of each area
+  fall: 5, clean: 14, sweep: 1.2,                 // seconds over the limit before a stack falls, to clean up, saved by each tap
+  wheat: {n: 6, cell: .68, plots: [[-2.35, -3.1], [2.35, -3.1], [-2.35, 1.6], [2.35, 1.6]], grow: 6.5, unit: .175, reach: .8},
+  dough: {gap: 1.6, speed: 1.75, blades: [-2.4, -.8, .8, 2.4], good: .2, ok: .45, unit: .86, log: 6},
+  bake: {gold: [3.1, 4.5], burn: 5.9, unit: 3.1, load: .45},
+  pack: {unit: 1.75, next: .42, slip: .35},
+  truck: {fill: 7, size: [6, 12], come: 1.5, full: .88, over: 1.12},
+  dock: {grab: 9, sweep: 1.9, reach: 2.6, along: 2.3, down: .25, carry: .6, drop: .3, back: .45, boat: 2.4, near: 1.15, great: .45}
 };
 const rng = s => () => {s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296};
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
-/* back and forth between -1 and 1 at an even speed, soft at the ends */
-const swing = p => 2 / Math.PI * Math.asin(.97 * Math.sin(p)) / .844;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * clamp(k, 0, 1), swing = p => 2 / Math.PI * Math.asin(.97 * Math.sin(p)) / .844, sum = a => a.reduce((x, y) => x + y, 0);
+const nice = n => {const d = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / d) * d};
 
 class Game {
-  constructor(seed = Math.random() * 1e9 | 0, tell = () => {}) {
-    this.r = rng(seed); this.tell = tell; this.t = 0; this.cash = 0; this.shipped = 0; this.anger = 0; this.over = null;
-    this.h = SPEC.start.slice(); this.lv = {oven: 0, claw: 0, lane: 1, glue: 0};
-    this.lean = 0; this.leanV = 0; this.strain = 0; this.crack = 0; this.sticky = 0;
-    this.aim = 2; this.aimTo = 2; this.aimT = 5;
-    this.crane = {s: 'sweep', t: 0, p: -1.2, x: 0, load: 0, at: 2}; this.streak = 0; this.bestStreak = 0; this.perfects = 0;
-    this.trucks = []; this.nextTruck = 1; this.id = 1; this.boat = null; this.boats = 0; this.boatIn = .4;
-    this.gulls = null; this.gullIn = SPEC.gull.from; this.shift = 1; this.lost = 0;
+  constructor(save, tell = () => {}) {
+    this.r = rng(Math.random() * 1e9 | 0); this.tell = tell;
+    const area = open => ({open, spots: 1, speed: 0, auto: false, stock: [0, 0, 0], shut: 0, over: 0});
+    Object.assign(this, {v: 2, t: 0, cash: 0, earned: 0, type: 0, made: [0, 0, 0], falls: 0, done: false, lines: [[area(true), area(false), area(false), area(false)]], yard: [area(false), area(false)]});
+    if (save && save.v === 2) for (const k of ['t', 'cash', 'earned', 'type', 'made', 'falls', 'done', 'lines', 'yard']) this[k] = save[k];
+    this.rate = 0; this.look(...this.now());
   }
-  get hard() {return clamp(this.t / SPEC.hard, 0, 1)}
-  get rate() {return SPEC.oven[this.lv.oven] * (1 + SPEC.yeast[0] * this.t + SPEC.yeast[2] * (this.t / SPEC.yeast[1]) ** 3)}
-  get total() {return this.h.reduce((a, b) => a + b, 0)}
-  get avg() {return this.total / SPEC.sections}
-  get size() {return SPEC.claw[this.lv.claw]}
-  /* uneven weight. Minus is left, plus is right */
-  get moment() {let m = 0; this.h.forEach((v, i) => m += (i - 2) * v); if (this.gulls) m += (this.gulls.at - 2) * SPEC.gull.weight / 2; return m}
-  max(k) {return k === 'oven' ? SPEC.oven.length - 1 : k === 'claw' ? SPEC.claw.length - 1 : k === 'lane' ? SPEC.lanes.length : 99}
-  price(k) {const [a, b] = SPEC.cost[k], n = this.lv[k] - (k === 'lane' ? 1 : 0); return this.lv[k] >= this.max(k) ? Infinity : Math.round(a * b ** n / 10) * 10}
-  buy(k) {
-    const c = this.price(k); if (this.over || this.cash < c || k === 'glue' && this.sticky > 0) return false;
-    this.cash -= c; this.lv[k]++; if (k === 'glue') {this.sticky = SPEC.glue; this.crack = 0} this.tell('buy', k, this.lv[k]); return true;
+  save() {const o = {}; for (const k of ['v', 't', 'cash', 'earned', 'type', 'made', 'falls', 'done', 'lines', 'yard']) o[k] = this[k]; return JSON.stringify(o)}
+  area(k, p) {return k < 4 ? this.lines[p][k] : this.yard[k - 4]}
+  /* where the hand work is right now: [area, cracker] */
+  now() {const p = this.type, l = this.lines[p]; for (let k = 0; k < 4; k++) if (!l[k].auto) return [k, p]; for (let k = 4; k < 6; k++) if (this.yard[k - 4].open && !this.yard[k - 4].auto) return [k, p]; return [5, p]}
+  kinds(k) {return k < 4 ? 1 : this.yard[k - 4].kinds || 1}
+  max(k) {return SPEC.spots[k] + (k < 4 ? 0 : Math.min(this.kinds(k) - 1, k === 4 ? 2 : 1))}
+  top(k) {return SPEC.speeds[k < 4 ? 0 : 1]}
+  power(k, p) {const a = this.area(k, p); return SPEC.faster ** a.speed}
+  speed(k, p) {const a = this.area(k, p); return SPEC.base[k] * a.spots * this.power(k, p) * (k < 4 ? 1 : 1 + .3 * (this.kinds(k) - 1))}
+  worth(k, p) {return SPEC.pay[k] * SPEC.richer ** p}
+  /* prices follow what you should be earning by then */
+  scale(k, p) {const r = 3.4 * SPEC.boom ** p; let v = 0; for (let q = 0; q < p; q++) v += sum(SPEC.pay) * .8 * SPEC.richer ** q; for (let j = 0; j < k; j++) v += this.worth(j, p); return (v + this.worth(k, p) * .6) * r * (1 + SPEC.slower[p ? 1 : 0] * k + SPEC.slower[2] * p)}
+  price(k, p, what) {
+    const a = this.area(k, p), W = SPEC.wait, q = k < 4 ? p : this.kinds(k) - 1;
+    if (what === 'spot') return a.spots >= this.max(k) ? Infinity : nice(this.scale(k, q) * W[0][Math.min(2, k < 4 ? a.spots - 1 : 1)] * (k + p ? 1 : .6));
+    if (what === 'auto') return a.auto ? Infinity : nice(this.scale(k, q) * W[1] * (k + p ? 1 : .6));
+    return a.speed >= this.top(k) ? Infinity : nice(this.scale(k, k < 4 ? p : 0) * W[2] * W[3] ** a.speed);
   }
-  section(x) {return clamp(Math.round(x), -2, 2) + 2}
-  reach(s) {return this.lv.claw >= SPEC.wide ? [s - 1, s, s + 1].filter(i => i >= 0 && i < SPEC.sections) : [s]}
-  /* The one button: grab off the tower, or let go over the boat. */
+  ready(k, p) {return this.area(k, p).spots >= this.max(k)}
+  buy(k, p, what) {
+    const c = this.price(k, p, what), a = this.area(k, p); if (!a.open || this.cash < c || what === 'auto' && !this.ready(k, p)) return false; this.cash -= c;
+    if (what === 'spot') {a.spots++; if (this.at[0] === k && this.at[1] === p) this.mini.grow?.()} else if (what === 'speed') a.speed++; else {a.auto = true; if (this.at[0] === k) this.look(k, p); this.next(k, p)} this.tell('buy', what, k, p); return true;
+  }
+  next(k, p) {
+    if (k < 3) {this.lines[p][k + 1].open = true; this.tell('open', k + 1, p)}
+    else if (k === 3) {const y = this.yard[0]; y.open = true; y.kinds = p + 1; y.auto = false; this.tell('open', 4, p)}
+    else if (k === 4) {const y = this.yard[1]; y.open = true; y.kinds = this.yard[0].kinds; y.auto = false; this.tell('open', 5, this.type)}
+    else if (this.type + 1 < SPEC.types) {this.type++; const area = open => ({open, spots: 1, speed: 0, auto: false, stock: [0, 0, 0], shut: 0, over: 0}); this.lines.push([area(true), area(false), area(false), area(false)]); this.tell('cracker', this.type)}
+    else {this.done = true; this.tell('done')}
+  }
+  look(k, p) {this.at = [k, k < 4 ? p : 0]; const a = this.area(k, this.at[1]); this.mini = new MINI[k](this, k, this.at[1]); this.mini.show = a.auto}
+  stock(k, p) {const a = this.area(k, p); return sum(a.stock)}
+  full(k, p) {return this.stock(k, p) / this.limit(k, p)}
+  /* room grows with whatever feeds it, so you always get about the same time to react */
+  limit(k, p) {return SPEC.hold[k] * (k < 1 ? 1 : k < 4 ? this.power(k - 1, p) : Math.max(1, sum(this.lines.map((l, q) => l[3].auto ? this.speed(3, q) : 0)) / 3.4)) || 1}
+  /* can area k hand its work on? Lines back up. Trucks and docks don't: they just get buried */
+  room(k, p) {return k > 2 || !this.lines[p][k + 1].open || this.full(k + 1, p) < 1}
+  /* area k finishes n units of cracker p. Pays, and passes them on. Returns what it paid */
+  make(k, p, n, q = 1) {
+    if (k > 0) {const a = this.area(k, p); n = Math.min(n, a.stock[p]); a.stock[p] -= n} if (n <= 0) return 0;
+    const pay = n * this.worth(k, p) * q; this.cash += pay; this.earned += pay; this.paid = (this.paid || 0) + pay;
+    if (k < 3) {const to = this.lines[p][k + 1]; if (to.open) to.stock[p] += n} else if (k === 3) {const [t, d] = this.yard, D = d.open && (d.kinds || 1) > p; if (t.open && (t.kinds || 1) > p) (D && this.full(5) < this.full(4) ? d : t).stock[p] += n} else this.made[p] += n;
+    return pay;
+  }
+  step(dt, tempo = 1) {
+    this.t += dt; const was = this.earned;
+    this.lines.forEach((l, p) => l.forEach((a, k) => {if (a.auto && this.room(k, p)) this.make(k, p, this.speed(k, p) * dt)}));
+    this.yard.forEach((a, i) => {const k = 4 + i; if (!a.open) return;
+      if (a.shut > 0) {a.shut -= dt; if (a.shut <= 0) this.tell('swept', k); return}
+      /* a crew that hasn't learned the new cracker still handles the old ones, slowly */
+      const old = a.auto ? 9 : (a.kinds || 1) - 1; {const n = this.speed(k, 0) * dt * (a.auto ? 1 : SPEC.old), S = sum(a.stock.slice(0, old)); if (S > 0) a.stock.slice(0, old).forEach((s, p) => s > 0 && this.make(k, p, n * s / S))}
+      if (this.full(k) > 1) {if (!a.over) this.tell('teeter', k); a.over += dt; if (a.over > SPEC.fall) {a.over = 0; a.shut = SPEC.clean; this.falls++; this.tell('fall', k, a.stock.slice()); a.stock = [0, 0, 0]; if (this.at[0] === k) this.look(k, 0)}} else a.over = Math.max(0, a.over - dt * 2)});
+    const A = this.area(...this.at); if (!(A.shut > 0)) {if (this.mini.show) {if (this.at[0] === 0 || this.stock(...this.at) > .4) {const d = dt * Math.min(2.2, 1 + A.speed * .12); this.mini.bot(d, 1); this.mini.step(d)}} else this.mini.step(dt)}
+    this.rate += ((this.earned - was) / Math.max(dt, .001) - this.rate) * Math.min(1, dt / 4);
+  }
+  sweepUp() {const a = this.area(...this.at); if (a.shut > 0) {a.shut = Math.max(.01, a.shut - SPEC.sweep); this.tell('sweep'); return true} return false}
+}
+
+/* ---------- the hand jobs. Each has step(dt), its own controls, and a bot that can play it ---------- */
+class Mini {
+  constructor(G, k, p) {this.G = G; this.k = k; this.p = p; this.a = G.area(k, p); this.r = G.r; this.quick = 1 + .12 * (k < 4 ? p : G.kinds(k) - 1); this.init()}
+  get m() {return this.G.power(this.k, this.p)}
+  has(n, p = this.p) {return this.show || this.k === 0 || this.a.stock[p] >= n}
+  out(n, q, e, p = this.p) {if (this.show) {this.G.tell('fx', e, 0, n); return 0} const pay = this.G.make(this.k, p, n, q); this.G.tell('fx', e, pay, n); return pay}
+  bot() {} step() {}
+}
+/* Wheat: drag across it */
+class Wheat extends Mini {
+  init() {const n = SPEC.wheat.n; this.cells = SPEC.wheat.plots.map(() => Array.from({length: n * n}, () => .55 + this.r() * .6)); this.b = 0; this.x = 0; this.z = 0}
+  grow() {this.cells[this.a.spots - 1].fill(.95)}
+  step(dt) {const g = dt / SPEC.wheat.grow * this.quick; for (let i = 0; i < this.a.spots; i++) {const c = this.cells[i]; for (let j = 0; j < c.length; j++) c[j] = Math.min(1.15, c[j] + g)}}
+  spot(i, j) {const W = SPEC.wheat, [x, z] = W.plots[i]; return [x + (j % W.n - (W.n - 1) / 2) * W.cell, z + ((j / W.n | 0) - (W.n - 1) / 2) * W.cell]}
+  reap(x, z) {const W = SPEC.wheat; let n = 0; const hit = []; if (!this.G.room(0, this.p)) return 0; for (let i = 0; i < this.a.spots; i++) {const [px, pz] = W.plots[i]; if (Math.abs(x - px) > 3 || Math.abs(z - pz) > 3) continue; this.cells[i].forEach((g, j) => {if (g < .8) return; const [cx, cz] = this.spot(i, j); if ((cx - x) ** 2 + (cz - z) ** 2 < W.reach ** 2) {this.cells[i][j] = 0; n++; hit.push([cx, cz])}})} if (n) this.out(n * W.unit * this.m, 1, {k: 0, hit, x, z}); return n}
+  bot(dt, s) {const W = SPEC.wheat, L = W.n * W.cell, rows = 3, len = rows * L; this.b += dt * (this.show ? 3.2 + this.a.spots * 1.3 : 9 * s); const per = len, i = Math.floor(this.b / per) % this.a.spots, d = this.b % per, row = Math.floor(d / L), f = d % L / L, [x, z] = W.plots[i]; this.x = x + ((row % 2 ? 1 - f : f) - .5) * L; this.z = z + (row - 1) * L / 3; this.dir = row % 2 ? -1 : 1; this.reap(this.x, this.z)}
+}
+/* Dough: chop when the score marks line up with the blades */
+class Dough extends Mini {
+  init() {this.d = 0; this.cut = {}; this.chop = 0; this.aimed = -1; this.err = 0}
+  step(dt) {this.d += dt * SPEC.dough.speed * this.quick; this.chop = Math.max(0, this.chop - dt * 5)}
+  /* mark number j sits at x = d - j*gap - 4. Every sixth piece is a gap between logs */
+  mark(j) {return this.d - j * SPEC.dough.gap - 4}
+  solid(j) {return ((j % SPEC.dough.log) + SPEC.dough.log) % SPEC.dough.log !== 0}
+  off() {const g = SPEC.dough.gap, x = (((this.d - 4 - SPEC.dough.blades[0]) % g) + g) % g; return x > g / 2 ? x - g : x}
   tap() {
-    const c = this.crane; if (this.over) return false;
-    if (c.s === 'sweep') {
-      const s = this.section(c.x), span = this.reach(s), was = Math.abs(this.moment); let left = Math.min(this.size, span.reduce((a, i) => a + this.h[i], 0)), n = 0;
-      if (left < 1.5) {this.tell('empty'); return false}
-      while (left > .01) {const i = span.reduce((a, b) => this.h[b] > this.h[a] ? b : a), q = Math.min(1, left, this.h[i]); if (q <= 0) break; this.h[i] -= q; n += q; left -= q}
-      c.load = n; c.at = s; c.s = 'down'; c.t = 0; const worse = Math.abs(this.moment) - was; this.leanV += (worse > 3 ? .5 : .12) * Math.sign(this.moment || 1);
-      if (this.gulls && span.includes(this.gulls.at)) {this.tell('shoo', this.gulls.at); this.gulls = null; this.gullIn = this.gullGap()}
-      this.tell('grab', s, n, worse); return true;
-    }
-    if (c.s === 'hold') {
-      const b = this.boat; if (!b || b.s !== 'here') {this.tell('wait'); return false}
-      const B = SPEC.boat, off = Math.abs(b.x), q = off < B.perfect ? 'perfect' : off < B.ok ? 'ok' : off < B.clip ? 'clip' : 'miss', share = {perfect: 1, ok: 1, clip: .45, miss: 0}[q], got = c.load * share;
-      this.streak = q === 'perfect' ? this.streak + 1 : 0; this.bestStreak = Math.max(this.bestStreak, this.streak); if (q === 'perfect') this.perfects++;
-      const pay = Math.round(got * SPEC.pay.boat * (q === 'perfect' ? 1.4 + SPEC.pay.streak * Math.min(this.streak - 1, SPEC.pay.most) : 1) * (b.gold ? 2 : 1));
-      this.cash += pay; this.shipped += got; b.got += got; c.s = 'drop'; c.t = 0; c.off = -b.x; this.tell('drop', q, pay, got, c.load); c.load = 0;
-      if (SPEC.anger[q]) this.mad(SPEC.anger[q], q); if (this.over) return true;
-      if (b.got >= b.need) {b.s = 'go'; b.t = 0; this.soothe(SPEC.anger.full); this.tell('full', b.gold); this.boatIn = 1.1} return true;
-    }
-    return false;
+    if (this.chop > .35) return; const D = SPEC.dough, off = this.off(), q = Math.abs(off) < D.good ? 2 : Math.abs(off) < D.ok ? 1 : 0; this.chop = 1; let n = 0;
+    for (let i = 0; i < this.a.spots; i++) {const j = Math.round((this.d - 4 - D.blades[i]) / D.gap); if (this.solid(j) && !((this.cut[j] || 0) & 1 << i)) {this.cut[j] = (this.cut[j] || 0) | 1 << i; n++}}
+    const u = n * D.unit * this.m * [.35, .85, 1][q]; if (n && !this.G.room(1, this.p)) return this.G.tell('stuck', 1); if (n && !this.has(u)) return this.G.tell('short', 1); this.out(u, q === 2 ? 1.25 : 1, {k: 1, q, n});
   }
-  gullGap() {return mix(...SPEC.gull.every, this.hard) * (.8 + this.r() * .4)}
-  soothe(n) {this.anger = Math.max(0, this.anger + n)}
-  mad(n, why) {this.anger = Math.min(100, this.anger + n); if (why === 'truck' || why === 'boat') this.lost++; this.tell('mad', why); if (this.anger >= 100 && !this.over) this.end('contract')}
-  end(why) {this.over = why; this.tell('over', why)}
+  bot(dt, s) {const g = SPEC.dough.gap, n = Math.floor((this.d - 4 - SPEC.dough.blades[0]) / g + .5); if (n !== this.aimed && this.off() >= this.err) {this.aimed = n; this.err = (this.r() + this.r() - 1) * (1 - s) * .9; this.tap()}}
+}
+/* Ovens: pull each tray while it's golden */
+class Bake extends Mini {
+  init() {this.o = Array.from({length: SPEC.spots[2]}, (_, i) => ({t: -SPEC.bake.load - i * .75, on: false, err: 0, out: 0}))}
+  grow() {this.o[this.a.spots - 1].t = -SPEC.bake.load}
+  get batch() {return SPEC.bake.unit * this.m}
+  step(dt) {for (let i = 0; i < this.a.spots; i++) {const o = this.o[i]; o.out = Math.max(0, o.out - dt * 2.5); if (!o.on) {o.t += dt; if (o.t >= 0) {const busy = this.o.filter(q => q.on).length; if (this.has(this.batch * (busy + 1) * .98) || !busy && this.a.stock[this.p] > .5) {o.on = true; o.t = 0} else o.t = 0}} else {o.t += dt * this.quick; if (o.t > SPEC.bake.burn) this.pull(i)}}}
+  state(i) {const t = this.o[i].t, B = SPEC.bake; return !this.o[i].on ? 'empty' : t < B.gold[0] ? 'raw' : t <= B.gold[1] ? 'gold' : t < B.burn ? 'dark' : 'burnt'}
+  pull(i) {const o = this.o[i]; if (!o || i >= this.a.spots || !o.on) return; const s = this.state(i); if (s === 'raw' && o.t < 1) return; if (!this.G.room(2, this.p) && s !== 'burnt') return this.G.tell('stuck', 2); o.on = false; o.t = -SPEC.bake.load; o.out = 1; o.how = s; const q = {raw: .4, gold: 1.2, dark: .7, burnt: 0}[s]; this.out(this.batch, q, {k: 2, i, s})}
+  bot(dt, s) {for (let i = 0; i < this.a.spots; i++) {const o = this.o[i]; if (!o.on) {o.err = (this.r() + this.r() - .7) * (1 - s) * 2.6; continue} if (o.t > SPEC.bake.gold[0] + .35 + o.err) this.pull(i)}}
+}
+/* Packing: swipe the way each arrow points to fold the flaps */
+class Pack extends Mini {
+  init() {this.wait = 0; this.b = 0; this.slip = 0; this.outT = 0; this.deal()}
+  deal() {const f = ['left', 'right', 'up', 'down'], a = []; while (f.length) a.push(f.splice(this.r() * f.length | 0, 1)[0]); this.flaps = a; this.at = 0; this.fold = [0, 0, 0, 0]}
+  get units() {return SPEC.pack.unit * this.a.spots * this.m}
+  step(dt) {this.slip = Math.max(0, this.slip - dt); this.outT = Math.max(0, this.outT - dt); if (this.wait > 0 && (this.wait -= dt) <= 0) this.deal(); for (let i = 0; i < 4; i++) this.fold[i] = i < this.at ? Math.min(1, this.fold[i] + dt * 9) : 0}
+  flap(dir) {if (this.wait > 0 || this.slip > 0) return false; if (!this.has(Math.min(1, this.units))) return this.G.tell('short', 3), false; if (dir !== this.flaps[this.at]) {this.slip = SPEC.pack.slip; this.clean = false; this.G.tell('fx', {k: 3, bad: 1}, 0, 0); return false}
+    this.at++; if (this.at === 4) {const c = this.clean !== false; this.clean = true; this.wait = SPEC.pack.next / this.quick; this.out(this.units, c ? 1.15 : 1, {k: 3, box: 1, c})} else this.G.tell('fx', {k: 3, fold: 1}, 0, 0); return true}
+  bot(dt, s) {if ((this.b -= dt) > 0 || this.wait > 0 || this.slip > 0) return; this.b = this.show ? .24 : .2 + (1 - s) * .6 + this.r() * .15; const right = this.flaps[this.at]; this.flap(this.r() < (1 - s) * .25 ? ['left', 'right', 'up', 'down'].find(d => d !== right) : right)}
+}
+/* Truck stop: hold a truck to fill it, let go in the green. Later, pick the right crackers first */
+class Truck extends Mini {
+  init() {this.pick = 0; this.on = -1; this.t = Array.from({length: 5}, (_, i) => ({s: 'gone', t: i * .35, got: 0}))}
+  grow() {this.t[this.a.spots - 1] = {s: 'gone', t: 0, got: 0}}
+  get kinds() {return this.G.kinds(4)}
+  call(q) {const have = []; for (let p = 0; p < this.kinds; p++) have.push(p); const want = have[this.r() * have.length | 0]; Object.assign(q, {s: 'come', t: .55, got: 0, want, id: (this.id = (this.id || 0) + 1), size: mix(...SPEC.truck.size, this.r()) * this.m})}
   step(dt) {
-    if (this.over) return; this.t += dt; const S = SPEC, r = this.r;
-    if (this.t > this.shift * S.shift) {this.shift++; this.tell('shift', this.shift)}
-    /* baking: the toaster's aim wanders, so one side always grows faster */
-    this.aimT -= dt; if (this.aimT <= 0) {this.aimTo = r() * 4.6 - .3; this.aimT = 5 + r() * 6} this.aim += clamp(this.aimTo - this.aim, -dt, dt);
-    const w = this.h.map((_, i) => .16 + Math.exp(-((i - this.aim) ** 2) / 1.3)), W = w.reduce((a, b) => a + b); this.h = this.h.map((v, i) => v + this.rate * dt * w[i] / W);
-    for (let i = 0; i < 4; i++) {const d = this.h[i] - this.h[i + 1]; if (Math.abs(d) > 13) {const q = Math.sign(d) * Math.min(5 * dt, Math.abs(d) - 13); this.h[i] -= q; this.h[i + 1] += q}}
-    this.gull(dt); this.craneStep(dt); this.boatStep(dt); this.truckStep(dt);
-    /* does it stand? */
-    this.sticky = Math.max(0, this.sticky - dt); const k = this.sticky ? .55 : 1, avg = this.avg, to = this.moment / S.lean * (.45 + .55 * clamp(avg / 20, 0, 1.6));
-    this.leanV += ((to * k - this.lean) * 16 - this.leanV * 3.2) * dt; this.lean += this.leanV * dt;
-    const want = (Math.abs(to) + (avg / S.tall) ** 2.6) * k; this.strain += (want - this.strain) * Math.min(1, dt * 4);
-    if (this.strain > 1) {if (!this.crack) this.tell('crack'); this.crack += dt * (1 + (this.strain - 1) * 2); if (this.crack > S.crack) this.end('tower')} else this.crack = Math.max(0, this.crack - dt * 1.5);
+    for (let i = 0; i < this.a.spots; i++) {const q = this.t[i]; q.no = Math.max(0, (q.no || 0) - dt); if (q.s === 'gone') {if ((q.t -= dt * this.quick) <= 0) this.call(q)} else if (q.s === 'come') {if ((q.t -= dt) <= 0) q.s = 'here'} else if (q.s === 'go' && (q.t -= dt) <= 0) {q.s = 'gone'; q.t = SPEC.truck.come * .35}}
+    const q = this.t[this.on]; if (q && q.s === 'here') {const n = Math.min(SPEC.truck.fill * this.m * this.quick * dt, this.show ? 1e9 : this.a.stock[q.want] - q.got); if (n <= .0001) {if (!this.dry) {this.dry = true; this.G.tell('short', 4)}} else {this.dry = false; q.got += n} this.flow = n > .0001; if (q.got > q.size * SPEC.truck.over) this.off()} else this.flow = false;
   }
-  gull(dt) {
-    const S = SPEC.gull; if (this.gulls) {const g = this.gulls; g.t += dt; this.h[g.at] = Math.max(0, this.h[g.at] - S.eats * dt); if (g.t > S.stay) {this.gulls = null; this.gullIn = this.gullGap(); this.tell('gullsgo')}}
-    else if ((this.gullIn -= dt) <= 0) {const m = this.moment; this.gulls = {at: Math.abs(m) < 4 ? (this.r() < .5 ? 0 : 4) : m > 0 ? 4 : 0, t: 0}; this.tell('gulls', this.gulls.at)}
+  hold(i) {const q = this.t[i]; if (!q || i >= this.a.spots || q.s !== 'here') return false; if (this.kinds > 1 && this.pick !== q.want) {q.no = .8; this.G.tell('wrong', 4, i, q.want); return false} this.on = i; this.dry = false; return true}
+  off() {const q = this.t[this.on], i = this.on; this.on = -1; if (!q || q.s !== 'here') return; const f = q.got / q.size; if (f < SPEC.truck.full) return; const spill = f > 1.02; this.out(q.got, spill ? .75 : 1.2, {k: 4, i, spill}, q.want); q.s = 'go'; q.t = .8}
+  bot(dt, s) {
+    if (this.on >= 0) {const q = this.t[this.on]; if (!q || q.s !== 'here' || q.got >= q.size * this.stop || this.dry) this.off(), this.on = -1, this.b = (1 - s) * .8; return} if ((this.b = (this.b || 0) - dt) > 0) return;
+    const i = this.t.findIndex((q, i) => i < this.a.spots && q.s === 'here' && (this.show || this.a.stock[q.want] > q.size)); if (i < 0) return; const q = this.t[i]; if (this.pick !== q.want) {this.pick = q.want; this.b = .15 + (1 - s) * .5; return} this.stop = .95 + (this.r() - .4) * (1 - s) * .35; this.hold(i)}
+}
+/* Docks: tap to grab, tap to drop on a boat. Later, match the crackers to the boat */
+class Dock extends Mini {
+  init() {this.s = 'sweep'; this.t = 0; this.ph = -1; this.x = 0; this.load = 0; this.kind = 0; this.err = 0; this.boats = Array.from({length: 3}, (_, i) => ({s: 'gone', t: .2 + i * .5}))}
+  grow() {this.boats[this.a.spots - 1] = {s: 'gone', t: 0}}
+  get kinds() {return this.G.kinds(5)}
+  berth(i) {return this.a.spots === 1 ? 0 : this.a.spots === 2 ? [-2.1, 2.1][i] : [-2.9, 0, 2.9][i]}
+  pile(p) {return this.kinds === 1 ? 0 : this.kinds === 2 ? [-1.35, 1.35][p] : [-1.8, 0, 1.8][p]}
+  get size() {return SPEC.dock.grab * this.m * (1 + .15 * (this.a.spots - 1))}
+  under() {let b = 0; for (let p = 1; p < this.kinds; p++) if (Math.abs(this.x - this.pile(p)) < Math.abs(this.x - this.pile(b))) b = p; return b}
+  boatX(i) {const b = this.boats[i]; return this.berth(i) + (b.s === 'here' ? Math.sin(b.p) * (this.a.spots > 2 ? .3 : .6) : 0)}
+  step(dt) {
+    const D = SPEC.dock; this.t += dt; const go = s => {this.s = s; this.t = 0};
+    for (let i = 0; i < this.a.spots; i++) {const b = this.boats[i]; b.t -= dt; if (b.s === 'gone' && b.t <= 0) Object.assign(b, {s: 'come', t: 1, got: 0, p: this.r() * 6, want: this.r() * this.kinds | 0, need: this.size * D.boat, id: (this.id = (this.id || 0) + 1), loads: []}); else if (b.s === 'come' && b.t <= 0) b.s = 'here'; else if (b.s === 'here') b.p += dt * 1.1 * this.quick; else if (b.s === 'go' && b.t <= 0) {b.s = 'gone'; b.t = .3}}
+    if (this.s === 'sweep') {this.ph += dt * this.quick * Math.PI / D.sweep; this.x = swing(this.ph) * D.reach} else if (this.s === 'down' && this.t > D.down) go('carry'); else if (this.s === 'carry' && this.t > D.carry) {go('hold'); this.ph2 = 0; this.hx = 0} else if (this.s === 'hold') {this.ph2 += dt * this.quick * Math.PI / D.along; this.hx = swing(this.ph2) * (this.a.spots === 1 ? 2 : 3.3)} else if (this.s === 'drop' && this.t > D.drop) go('back'); else if (this.s === 'back' && this.t > D.back) go('sweep');
   }
-  craneStep(dt) {
-    const c = this.crane, C = SPEC.crane, k = 1 + C.faster * this.t; c.t += dt; const next = s => {c.s = s; c.t = 0};
-    if (c.s === 'sweep') {c.p += dt * k * Math.PI / C.sweep; c.x = swing(c.p) * C.reach}
-    else if (c.s === 'down') {if (c.t > C.down) next('carry')} else if (c.s === 'carry') {if (c.t > C.carry / k) next('hold')} else if (c.s === 'drop') {if (c.t > C.drop) next('back')} else if (c.s === 'back' && c.t > C.back / k) next('sweep');
+  tap() {
+    const D = SPEC.dock; if (this.s === 'sweep') {const p = this.under(), c = 1 - clamp(Math.abs(this.x - this.pile(p)) - .35, 0, 1.4) * .4, n = this.show ? this.size * c : Math.min(this.size * c, this.a.stock[p]); if (n < .8) return this.G.tell('short', 5); this.load = n; this.kind = p; this.s = 'down'; this.t = 0; this.gx = this.x; if (!this.show) {this.a.stock[p] -= n} this.G.tell('fx', {k: 5, grab: 1}, 0, 0); return}
+    if (this.s !== 'hold') return; let best = -1, d = 9; for (let i = 0; i < this.a.spots; i++) if (this.boats[i].s === 'here' && Math.abs(this.boatX(i) - this.hx) < d) {d = Math.abs(this.boatX(i) - this.hx); best = i} this.s = 'drop'; this.t = 0; this.dx = this.hx; const n = this.load, b = this.boats[best], hit = b && d < D.near, right = hit && b.want === this.kind; this.load = 0; if (!this.show) this.a.stock[this.kind] += right ? n : n * .5;
+    if (!hit) return this.G.tell('fx', {k: 5, miss: 1, x: this.hx, n}, 0, 0); if (!right) return this.G.tell('fx', {k: 5, no: 1, i: best, n, want: b.want}, 0, 0); b.got += n; b.loads.push([n, this.hx - this.boatX(best)]); const great = d < D.great; this.out(n, great ? 1.25 : 1, {k: 5, i: best, great, n}, this.kind); if (b.got >= b.need) {b.s = 'go'; b.t = 1.5; this.G.tell('fx', {k: 5, sail: 1, i: best}, 0, 0)}
   }
-  boatStep(dt) {
-    const B = SPEC.boat, b = this.boat; if (!b) {if ((this.boatIn -= dt) <= 0) {this.boats++; const gold = this.boats % B.gold === 0; this.boat = {s: 'come', t: 0, x: -9, p: -1.35, got: 0, gold, need: this.size * B.need, wait: mix(...B.wait, this.hard) * (gold ? .8 : 1), left: 1}; this.tell('boat', gold)} return}
-    b.t += dt; if (b.s === 'come') {const q = Math.min(1, b.t / 1.1), e = 1 - (1 - q) ** 2; b.x = mix(-9, swing(b.p) * B.swing, e); if (q === 1) {b.s = 'here'; b.t = 0}}
-    else if (b.s === 'here') {b.p += dt * mix(...B.speed, this.hard) * (b.gold ? 1.2 : 1) * Math.PI / 2 / B.swing; b.x = swing(b.p) * B.swing; b.left = 1 - b.t / b.wait; if (b.left <= 0) {b.s = 'huff'; b.t = 0; this.boatIn = 1.1; this.mad(SPEC.anger.boat, 'boat')}}
-    else {b.x += dt * (3 + b.t * 14); if (b.t > 1.2) this.boat = null}
-  }
-  truckStep(dt) {
-    const K = SPEC.truck, wait = mix(...K.wait, this.hard); this.nextTruck -= dt;
-    if (this.nextTruck <= 0) {this.nextTruck = K.every / (1 + this.t / K.rush) * (.75 + this.r() * .5); if (this.trucks.length < K.most) this.trucks.push({id: this.id++, lane: -1, t: 0, left: 1, got: 0, s: 'queue'})}
-    for (let n = 0; n < this.lv.lane; n++) {const lane = SPEC.lanes[n]; if (this.trucks.some(q => q.lane === lane)) continue; const q = this.trucks.find(q => q.lane < 0); if (q) {q.lane = lane; q.s = 'in'; q.t = 0}}
-    for (const q of [...this.trucks]) {
-      q.t += dt; if (q.s === 'in' && q.t > .7) {q.s = 'load'; q.t = 0} let fed = false;
-      if (q.s === 'load') {const n = Math.min(K.load / K.time * dt, K.load - q.got, Math.max(0, this.h[q.lane] - .3)); if (n > 0) {fed = true; this.h[q.lane] -= n; q.got += n; this.shipped += n}
-        if (q.got >= K.load - .01) {const pay = K.load * SPEC.pay.truck; this.cash += pay; this.soothe(SPEC.anger.fed); this.trucks.splice(this.trucks.indexOf(q), 1); this.tell('truck', q, pay); continue}}
-      if (!fed && q.s !== 'in') {q.left -= dt / wait; if (q.left <= 0) {this.trucks.splice(this.trucks.indexOf(q), 1); this.tell('storm', q); this.mad(SPEC.anger.truck, 'truck'); if (this.over) return}}
-    }
+  bot(dt, s) {
+    if (this.s === 'sweep') {const w = this.boats.filter((b, i) => i < this.a.spots && b.s === 'here' && (this.show || this.a.stock[b.want] > 3)); if (!w.length) return; if (Math.abs(this.x + this.err - this.pile(w[0].want)) < .15) {this.tap(); this.err = (this.r() - .5) * (1 - s) * 2.4}}
+    else if (this.s === 'hold') {for (let i = 0; i < this.a.spots; i++) if (this.boats[i].s === 'here' && this.boats[i].want === this.kind && Math.abs(this.boatX(i) - this.hx + this.err) < .15) {this.tap(); this.err = (this.r() - .5) * (1 - s) * 2.4; return}}
   }
 }
-const api = {SPEC, Game, rng, swing, clamp, mix}; if (typeof module !== 'undefined') module.exports = api; else window.CRACKING = api;
+const MINI = [Wheat, Dough, Bake, Pack, Truck, Dock];
+const api = {SPEC, Game, rng, swing, clamp, mix, sum}; if (typeof module !== 'undefined') module.exports = api; else window.CRACKING = api;
 })();
