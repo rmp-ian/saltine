@@ -5,7 +5,7 @@ import * as hoops from './hoops-rules.js?v=1';
 import * as derby from './derby-rules.js?v=1';
 import * as sea from './sea.js?v=1';
 import * as pool from './pool-rules.js?v=1';
-import * as alley from './alley-rules.js?v=3';
+import * as alley from './alley-rules.js?v=4';
 const N = () => {let s = 0; for (let i = 0; i < 12; i++) s += Math.random(); return s - 6}, any = a => a[Math.random() * a.length | 0];
 /* the dials: how shaky each bot is */
 export const DIAL = {

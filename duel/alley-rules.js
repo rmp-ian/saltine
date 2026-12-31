@@ -5,7 +5,7 @@ export const SPEC = {
   balls: 9, r: .034, half: .38, top: 1.02,        /* crackers each, their size, half the board's width, how far up it goes */
   v0: -.07, z0: .212, time: .52, g: 3.96,         /* where the ramp lets go, seconds to land, how hard the slope pulls */
   wall: .05, thick: .008, bounce: .32, rim: .45,  /* ring height and thickness, bounce off the board and off the rings */
-  mid: 1330, up: .47, feel: .68, soft: .5,       /* flick power: the middling speed, where it lands, how much speed matters, and how much too-hard counts */
+  mid: 1265, up: .47, feel: .64, soft: .5,       /* flick power: the middling speed, where it lands, how much speed matters, and how much too-hard counts */
   help: .08, help100: .16, reach: .16, reachBack: 1.95, lip: 1.75
 };
 /* value, middle, size. The big ones share a top, so a cracker always rolls down to the hole at the bottom of the ring it's in.
