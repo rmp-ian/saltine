@@ -6,7 +6,7 @@ const A=typeof module!=='undefined'?require('./rules.js'):root.ANTS;
 const VS={full:6,                                        /* size of the attack meter */
   pips:{cannon:1,crowd:1,jam:1,pepper:1,rush:2,gate:2,nest:2,giant:2,jackpot:3},   /* what each crate adds */
   start:.8,double:30,late:82,rush:15,                    /* strength of the normal ants, seconds for them to double, and after 'late' seconds they double every 'rush' */
-  wave:5.5,save:1.3,quick:1.7};                              /* size of an attack, how much saving up pays (1 would be nothing), how fast sent ants run */
+  wave:17,save:1.3,quick:1.7,early:.3};                              /* size of an attack, how much saving up pays (1 would be nothing), how fast sent ants run, how weak a wave is at the very start (full strength from 1:00) */
 const small=['cannon','cannon','crowd','jam','pepper'],big=['jackpot','rush','gate','nest','giant','rush'];
 function arena(seed){const R=A.rng(seed),L=l=>{const o=[];for(let i=0;i<40;i++){let k;do k=l[Math.floor(R()*l.length)];while(l===big&&k===o[i-1]);o.push(k)}return o},sides=[L(small),L(big)];sides[0][0]='cannon';if(R()<.5)sides.reverse();
   const shape=[];let v=1;for(let t=0;t<400;){const d=3+R()*5,q=R();v=q<.2&&t>8?.4:q<.38&&t>14?1.5:.85+R()*.4;for(let i=0;i<d*2;i++)shape.push(v);t+=d}
@@ -19,8 +19,8 @@ class Versus extends A.Game{
   open(i){const k=this.crates[i].k;super.open(i);this.charge=Math.min(VS.full,this.charge+(VS.pips[k]||1));this.on('charge',this.charge)}
   /* let go of the meter. Returns how many pips went. */
   attack(){const n=this.charge;if(!n||this.over)return 0;this.charge=0;this.sent+=n;this.on('attack',n);return n}
-  /* a rush sent by the other player */
-  hit(n){this.took+=n;const secs=1.5+n*.55,total=this.base(this.t)*this.L.ease.wave*n**VS.save;const rows=Math.ceil(secs/(A.SPEC.gap/A.SPEC.antSpeed)),per=total/rows/(A.SPEC.gap/A.SPEC.antSpeed);for(let i=0;i<rows;i++)this.row(A.SPEC.trail+i*A.SPEC.gap*.8,per,VS.quick);this.on('wave',n)}
+  /* a rush sent by the other player. It grows with the match, but skips the steep climb at the end: a full one at 2:00 is 4 times the 1:00 one */
+  hit(n){this.took+=n;const secs=1.5+n*.55,e=this.L.ease,total=17*e.start*2**(this.t/e.double)*Math.min(1,VS.early+(1-VS.early)*this.t/60)*e.wave*n**VS.save;const rows=Math.ceil(secs/(A.SPEC.gap/A.SPEC.antSpeed)),per=total/rows/(A.SPEC.gap/A.SPEC.antSpeed);for(let i=0;i<rows;i++)this.row(A.SPEC.trail+i*A.SPEC.gap*.8,per,VS.quick);this.on('wave',n)}
 }
 /* A pretend player, for practice and for testing the balance.
    guard: how close the ants get before it defends. slip: how sloppy it is. save: attacks once the meter has this many. sly: attacks when you're away from your gate. */
@@ -32,8 +32,8 @@ class Bot{constructor(o,seed){Object.assign(this,{guard:9,slip:.4,save:3,sly:0},
 /* How hard the bot is, level by level. The first ones give you time to build. Beating it moves you up, losing moves you down.
    ease is the match (ants and waves), brain is the bot. hold: seconds before it may save up an attack. */
 A.botLevel=n=>{const k=Math.min(1,(n-1)/9),mix=(a,b)=>a+(b-a)*k;return{
-  ease:{start:mix(.35,VS.start),double:mix(60,VS.double),late:mix(170,VS.late),rush:mix(22,VS.rush),wave:mix(2.2,VS.wave)},   /* your field */
-  its:{start:mix(1,VS.start),double:mix(34,VS.double),late:mix(70,VS.late),rush:VS.rush,wave:mix(7,VS.wave)},                  /* the bot's field */
+  ease:{start:mix(.35,VS.start),double:mix(60,VS.double),late:mix(170,VS.late),rush:mix(22,VS.rush),wave:mix(6,VS.wave)},   /* your field */
+  its:{start:mix(1,VS.start),double:mix(34,VS.double),late:mix(70,VS.late),rush:VS.rush,wave:mix(21,VS.wave)},                  /* the bot's field */
   brain:{slip:mix(2.4,.2),guard:mix(6,9),save:n<3?2:3,hold:mix(45,0),sly:n>6?1:0}}};
 A.Bot=Bot;A.Versus=Versus;A.VS=VS;if(typeof module!=='undefined')module.exports=A;
 })(this);
