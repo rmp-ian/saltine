@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Can You Even Shoot?</title>
-<meta name="description" content="Twelve shooting games in your browser. Run six, send the link, and see which of your friends can actually aim.">
-<meta property="og:title" content="Can You Even Shoot?"><meta property="og:description" content="Six drills. Same six for everyone with the link. Beat my score.">
-<meta property="og:type" content="website"><meta property="og:url" content="https://saltine.wtf/shoot/"><meta property="og:image" content="https://saltine.wtf/shoot/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Twelve shooting games in your browser. Run three, send the link, and see which of your friends can actually aim.">
+<meta property="og:title" content="Can You Even Shoot?"><meta property="og:description" content="Three games. Same three for everyone with the link. Beat my score.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://saltine.wtf/shoot/"><meta property="og:image" content="https://saltine.wtf/shoot/og.png?v=3"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#05070f"><link rel="icon" href="icon.png">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;background:#05070f;color:#eef2fb;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
@@ -35,7 +35,7 @@ tr.me td{color:#ffc747}th{font-size:13px;font-weight:600;color:#8f9bbb;text-alig
 <div id="ui" class="on" role="dialog" aria-live="polite"><div class="panel" id="p"></div></div>
 <script src="index.js"></script>
 <script>
-const CFG={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":762588,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},THREADS=false;
+const CFG={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":763212,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},THREADS=false;
 const DB=window.CYES_DB||'https://eastlin-roulette-default-rtdb.firebaseio.com/shoot/matches/',HOME='https://saltine.wtf/';
 const $=i=>document.getElementById(i),ui=$('ui'),panel=$('p'),fmt=n=>Number(n).toLocaleString('en-US');
 const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k.filter(x=>x!=null));return e};
@@ -50,6 +50,8 @@ const store={get(k){try{return JSON.parse(localStorage.getItem('cyes.'+k))}catch
 /* A phone gets the upright version, a computer gets the wide one. Nothing in the address changes that or opens anything up. */
 const PH=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/.test(navigator.userAgent);
 /* Phone and computer scores don't mix. A phone challenge's seed is 2^31 or higher. Links made before Jan 2, 2027 carried ?phone instead. */
+/* New challenges are three games. Links from before Jan 2, 2027 have six and still work. */
+const GAMES=3,count=i=>i.drills.split(',').length,say=n=>({3:'three',6:'six'})[n]||String(n),Say=n=>say(n)[0].toUpperCase()+say(n).slice(1);
 const SPLIT=2**31,forPhone=i=>i.seed>=SPLIT||(new URLSearchParams(location.search).has('phone')&&i.at<1798891200000);
 if(PH)document.documentElement.classList.add('ph');
 
@@ -64,7 +66,7 @@ const linkOf=c=>location.origin+location.pathname+'?c='+c;
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const save=()=>store.set('m.'+code,me);
 function stopPoll(){clearInterval(poll);poll=0}
-/* A score's `d` holds the six drill scores, then accuracy, hits, shots and seconds for the whole run. */
+/* A score's `d` holds the score for each game, then accuracy, hits, shots and seconds for the whole run. */
 const unpack=d=>{const [a,b]=String(d||'').split(';'),[acc,hits,shots,secs]=(b||'').split(',').map(Number);return{pts:a.split(',').map(Number),acc:b?acc:null,hits,shots,secs}};
 function mine(){const t=(me.stats||[]).reduce((a,x)=>x?[a[0]+x[0],a[1]+x[1],a[2]+x[2]]:a,[0,0,0]);return{hits:t[0],shots:t[1],secs:Math.round(t[2]),acc:t[1]?Math.round(100*t[0]/t[1]):0}}
 function pack(){const m=mine();return me.points.join(',')+(me.stats?`;${m.acc},${m.hits},${m.shots},${m.secs}`:'')}
@@ -99,8 +101,8 @@ function nameForm(title,text,btn,go){
 function clearCode(){code=null;info=null;me=null;history.replaceState(null,'',location.pathname)}
 
 function newMatch(same){
-  nameForm(same?'Same six, new round':'Challenge your friends',[el('p',{textContent:same?'You get the same six games with the targets dealt again, and a new link. The old scoreboard stays as it is.':'You get six random games. Play them, then send the link. Your friends get the same six, and everyone lands on one scoreboard.'}),el('p',{textContent:`You get one run at it. Your friends need a ${PH?'phone':'computer'} too, so it's a fair fight.`})],'Start',async name=>{
-    const pool=[...ids],pick=same?same.split(','):[];while(pick.length<6&&pool.length)pick.push(pool.splice(rand(1)[0]%pool.length,1)[0]);
+  nameForm(same?`Same ${say(same.split(',').length)}, new round`:'Challenge your friends',[el('p',{textContent:same?'You get the same games with the targets dealt again, and a new link. The old scoreboard stays as it is.':`You get ${say(GAMES)} random games. Play them, then send the link. Your friends get the same ${say(GAMES)}, and everyone lands on one scoreboard.`}),el('p',{textContent:`You get one run at it. Your friends need a ${PH?'phone':'computer'} too, so it's a fair fight.`})],'Start',async name=>{
+    const pool=[...ids],pick=same?same.split(','):[];while(!same&&pick.length<GAMES&&pool.length)pick.push(pool.splice(rand(1)[0]%pool.length,1)[0]);
     const c=word(6),i={seed:rand(1)[0]%2147483647+(PH?SPLIT:0),drills:pick.join(','),by:name,at:{'.sv':'timestamp'}};
     await api.put(c+'/info',i);code=c;info=i;me={id:word(10),name,points:[],done:false};save();history.replaceState(null,'','?c='+c);play()})}
 
@@ -114,9 +116,9 @@ async function openLink(c){
   if(forPhone(d.info)!==PH)return wrongDevice(c,d.info);
   code=c;info=d.info;me=store.get('m.'+c);
   if(me?.done){if(!d.scores?.[me.id])send();return results(d)}
-  if(me){show(el('h1',{textContent:'Pick up where you left off'}),el('p',{textContent:`You've finished ${me.points.length} of 6 games, for ${fmt(sum(me.points))} points.`}),el('div',{className:'row'},el('button',{textContent:'Keep going',onclick:play}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide()}})));return}
+  if(me){show(el('h1',{textContent:'Pick up where you left off'}),el('p',{textContent:`You've finished ${me.points.length} of ${count(info)} games, for ${fmt(sum(me.points))} points.`}),el('div',{className:'row'},el('button',{textContent:'Keep going',onclick:play}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide()}})));return}
   const n=Object.keys(d.scores||{}).length;
-  nameForm(`${info.by} wants to know if you can even shoot`,[el('p',{},'Six games. Everyone gets the same six, and you get one run at it.'),el('p',{textContent:n?`${n===1?'One person has':n+' people have'} played so far. You'll see the scores when you finish.`:'Nobody has posted a score yet.'})],'Start',async name=>{me={id:word(10),name,points:[],done:false};save();play()})}
+  nameForm(`${info.by} wants to know if you can even shoot`,[el('p',{},`${Say(count(info))} games. Everyone gets the same ${say(count(info))}, and you get one run at it.`),el('p',{textContent:n?`${n===1?'One person has':n+' people have'} played so far. You'll see the scores when you finish.`:'Nobody has posted a score yet.'})],'Start',async name=>{me={id:word(10),name,points:[],done:false};save();play()})}
 
 async function send(){try{await api.put(`${code}/scores/${me.id}`,{n:me.name,t:sum(me.points),d:pack(),at:{'.sv':'timestamp'}});me.sent=true;save();return true}catch(e){return false}}
 async function results(data){
@@ -127,7 +129,7 @@ async function results(data){
       el('h2',{textContent:'Scoreboard'}),board(d),ok?null:el('p',{className:'err',textContent:"Your score hasn't reached the scoreboard yet. It's saved here, and opening this page again will retry."}),
       el('h2',{textContent:'Send this link to your friends'}),copyRow(),
       el('h2',{textContent:'Your run'}),runTable(d),
-      el('div',{className:'row'},el('button',{textContent:'New challenge',onclick:()=>{stopPoll();clearCode();toMenu();newMatch()}}),el('button',{className:'q',textContent:'Same six again',onclick:()=>{const k=info.drills;stopPoll();clearCode();toMenu();newMatch(k)}}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide();toMenu()}}),bugLink('scoreboard')));
+      el('div',{className:'row'},el('button',{textContent:'New challenge',onclick:()=>{stopPoll();clearCode();toMenu();newMatch()}}),el('button',{className:'q',textContent:`Same ${say(count(info))} again`,onclick:()=>{const k=info.drills;stopPoll();clearCode();toMenu();newMatch(k)}}),el('button',{className:'q',textContent:'Main menu',onclick:()=>{clearCode();hide();toMenu()}}),bugLink('scoreboard')));
     panel.classList.add('wide');ui.scrollTop=0};
   draw(data);stopPoll();let last=JSON.stringify(data?.scores||{});
   poll=setInterval(async()=>{if(document.hidden)return;try{const d=await api.get(code),s=JSON.stringify(d?.scores||{});if(s!==last&&poll){last=s;const keep=document.activeElement?.textContent;draw(d);[...panel.querySelectorAll('button')].find(b=>b.textContent===keep)?.focus()}}catch(e){}},8000);
